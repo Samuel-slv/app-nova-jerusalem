@@ -1,19 +1,18 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../config.dart';
-import '../models.dart';
 import '../services/auth.dart';
-import '../services/db.dart';
 import '../theme.dart';
 import '../widgets/comum.dart';
+import '../widgets/eventos_destaque.dart';
 import 'admin/admin_screen.dart';
 import 'admin/login_screen.dart';
 import 'agenda_screen.dart';
 import 'biblia_screen.dart';
 import 'contato_screen.dart';
 import 'horarios_screen.dart';
+import 'eventos_screen.dart';
 import 'ministerios_screen.dart';
 import 'ofertar_screen.dart';
 import 'oracao_screen.dart';
@@ -32,30 +31,8 @@ class _Item {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  Evento? _proximo;
-  Categoria? _proximoCat;
-
-  @override
-  void initState() {
-    super.initState();
-    _carregarProximo();
-  }
-
-  Future<void> _carregarProximo() async {
-    try {
-      final evs = await Db.eventos(desde: DateTime.now());
-      if (evs.isEmpty) return;
-      final cats = await Db.categorias();
-      if (!mounted) return;
-      setState(() {
-        _proximo = evs.first;
-        _proximoCat = catPorId(cats, evs.first.categoriaId);
-      });
-    } catch (_) {/* sem internet: só não mostra o card */}
-  }
-
   void _abrir(Widget tela) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => tela)).then((_) => _carregarProximo());
+    Navigator.push(context, MaterialPageRoute(builder: (_) => tela));
   }
 
   void _areaLideranca() {
@@ -97,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final itens = <_Item>[
       _Item('Horário dos Cultos', Icons.access_time, () => _abrir(const HorariosScreen())),
+      _Item('Eventos', Icons.event_note_outlined, () => _abrir(const EventosScreen())),
       _Item('Agenda do Campo', Icons.calendar_month_outlined, () => _abrir(const AgendaScreen())),
       _Item('Pedidos de Oração', Icons.front_hand_outlined, () => _abrir(const OracaoScreen())),
       _Item('Bíblia', Icons.menu_book_outlined, () => _abrir(const BibliaScreen())),
@@ -136,7 +114,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Centralizado(
                   max: 520,
                   child: Column(children: [
-                    if (_proximo != null) _cardProximo(),
+                    // Eventos em Destaque: esta semana + próximos (atualiza sozinho)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 18),
+                      child: EventosDestaque(
+                        escuro: true,
+                        compacto: true,
+                        onVerTodos: () => _abrir(const EventosScreen()),
+                      ),
+                    ),
                     GridView.count(
                       crossAxisCount: 3,
                       shrinkWrap: true,
@@ -200,49 +186,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _cardProximo() {
-    final e = _proximo!;
-    final cor = _proximoCat?.color ?? Cores.dourado;
-    final data = DateFormat("EEE, d 'de' MMM", 'pt_BR').format(e.data);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
-      child: Material(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => _abrir(const AgendaScreen()),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-            ),
-            child: Row(children: [
-              Container(width: 6, height: 44, decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(3))),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('PRÓXIMO EVENTO',
-                      style: TextStyle(color: Cores.dourado, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                  const SizedBox(height: 2),
-                  Text(e.titulo,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
-                  Text('$data · ${e.horario}${e.local != null ? ' · ${e.local}' : ''}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white70, fontSize: 13)),
-                ]),
-              ),
-              const Icon(Icons.chevron_right, color: Colors.white70),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _Botao extends StatelessWidget {

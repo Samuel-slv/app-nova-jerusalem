@@ -132,6 +132,8 @@ alter table public.configuracoes add column if not exists razao_social       tex
 alter table public.configuracoes add column if not exists cnpj               text;
 alter table public.configuracoes add column if not exists encarregado_nome   text;
 alter table public.configuracoes add column if not exists encarregado_email  text;
+-- true = pedido público só aparece no mural depois que a liderança aprova
+alter table public.configuracoes add column if not exists mural_aprovacao    boolean not null default true;
 insert into public.configuracoes (id) values (1) on conflict do nothing;
 
 -- ---------- AGENDA DO CAMPO ----------
@@ -192,6 +194,13 @@ create table if not exists public.pedidos_oracao (
   criado_em    timestamptz not null default now()
 );
 create index if not exists pedidos_criado_idx on public.pedidos_oracao (criado_em desc);
+-- Encerramento: aberto -> atendido (oração atendida) ou nao_atendido (encerrado sem confirmação).
+-- atendido_por / atendido_em guardam quem encerrou e quando (para os dois casos).
+alter table public.pedidos_oracao drop constraint if exists pedidos_oracao_status_check;
+alter table public.pedidos_oracao drop constraint if exists pedidos_status_ck;
+alter table public.pedidos_oracao add constraint pedidos_status_ck
+  check (status in ('aberto', 'atendido', 'nao_atendido'));
+create index if not exists pedidos_status_idx on public.pedidos_oracao (status);
 -- LGPD: consentimento específico (dados de saúde e convicção religiosa são sensíveis)
 alter table public.pedidos_oracao add column if not exists consentiu        boolean not null default false;
 alter table public.pedidos_oracao add column if not exists consentimento_em timestamptz not null default now();
@@ -204,7 +213,15 @@ create or replace function public.limitar_pedidos()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare v_tel text := regexp_replace(coalesce(new.telefone, ''), '[^0-9]', '', 'g');
 begin
+  -- valores definidos pelo servidor, nunca pelo visitante
   new.consentimento_em := now();
+  new.status := 'aberto';
+  new.orando := 0;
+  new.atendido_por := null;
+  new.atendido_em := null;
+  new.observacao := null;
+  new.aprovado_mural := new.publico and not coalesce(
+      (select mural_aprovacao from public.configuracoes where id = 1), true);
   if v_tel <> '' and (select count(*) from public.pedidos_oracao
                       where regexp_replace(coalesce(telefone, ''), '[^0-9]', '', 'g') = v_tel
                         and criado_em > now() - interval '1 hour') >= 3 then
@@ -220,28 +237,33 @@ drop trigger if exists limitar_pedidos on public.pedidos_oracao;
 create trigger limitar_pedidos before insert on public.pedidos_oracao
   for each row execute function public.limitar_pedidos();
 
--- Retenção: pedidos com mais de 12 meses são apagados (a liderança dispara ao abrir a tela)
+-- Retenção: pedidos ENCERRADOS são apagados 12 meses depois do encerramento.
+-- Pedidos em aberto ficam até a liderança encerrar. (A limpeza roda quando a liderança abre a tela.)
 create or replace function public.limpar_pedidos_antigos()
 returns int language plpgsql volatile security definer set search_path = public as $$
 declare n int;
 begin
   if not public.is_admin() then raise exception 'sem permissão'; end if;
-  delete from public.pedidos_oracao where criado_em < now() - interval '12 months';
+  delete from public.pedidos_oracao
+   where status <> 'aberto' and coalesce(atendido_em, criado_em) < now() - interval '12 months';
   get diagnostics n = row_count;
   return n;
 end;
 $$;
 
--- Mural: só pedidos PÚBLICOS, só o primeiro nome e SEM telefone
+-- Mural: só pedidos PÚBLICOS e aprovados. Mostra APENAS o primeiro nome e o texto do pedido
+-- (nunca telefone, motivo, por quem ou outros dados). Abertos + atendidos nos últimos 60 dias.
+drop function if exists public.pedidos_publicos();
 create or replace function public.pedidos_publicos()
-returns table (id bigint, nome text, motivo text, por_quem text, pedido text,
-               publico boolean, status text, orando int, criado_em timestamptz)
+returns table (id bigint, nome text, pedido text, status text, orando int)
 language sql stable security definer set search_path = public as $$
   select p.id, split_part(coalesce(nullif(trim(p.nome), ''), 'Anônimo'), ' ', 1),
-         p.motivo, p.por_quem, p.pedido, true, p.status, p.orando, p.criado_em
+         p.pedido, p.status, p.orando
   from public.pedidos_oracao p
-  where p.publico and p.aprovado_mural and p.criado_em > now() - interval '120 days'
-  order by (p.status = 'atendido'), p.criado_em desc
+  where p.publico and p.aprovado_mural
+    and (p.status = 'aberto'
+         or (p.status = 'atendido' and p.atendido_em > now() - interval '60 days'))
+  order by (p.status <> 'aberto'), p.criado_em desc
   limit 200;
 $$;
 
@@ -249,7 +271,7 @@ $$;
 create or replace function public.orar_por(p_id bigint)
 returns int language sql volatile security definer set search_path = public as $$
   update public.pedidos_oracao set orando = orando + 1
-  where id = p_id and publico and aprovado_mural
+  where id = p_id and publico and aprovado_mural and status <> 'nao_atendido'
   returning orando;
 $$;
 
@@ -285,12 +307,26 @@ create policy "lideranca gerencia lista" on public.admins for all to authenticat
 
 drop policy if exists "qualquer um envia" on public.pedidos_oracao;
 create policy "qualquer um envia" on public.pedidos_oracao for insert to anon, authenticated
-  with check (status = 'aberto' and orando = 0 and atendido_por is null and atendido_em is null
-              and consentiu and not aprovado_mural);
+  with check (consentiu and status = 'aberto');
 
 drop policy if exists "lideranca gerencia pedidos" on public.pedidos_oracao;
 create policy "lideranca gerencia pedidos" on public.pedidos_oracao for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
+
+-- Atualização em tempo real no site (Supabase Realtime). Respeita as mesmas regras acima:
+-- todos recebem mudanças da agenda; só a liderança recebe mudanças dos pedidos.
+do $$
+declare t text;
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    foreach t in array array['eventos', 'categorias', 'pedidos_oracao'] loop
+      if not exists (select 1 from pg_publication_tables
+                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
+        execute format('alter publication supabase_realtime add table public.%I', t);
+      end if;
+    end loop;
+  end if;
+end $$;
 
 -- Permissões de acesso pela internet (a segurança de verdade é feita pelas regras acima)
 grant usage on schema public to anon, authenticated;
@@ -323,24 +359,7 @@ select * from (values
 ) v(nome, cor, ordem)
 where not exists (select 1 from public.categorias);
 
-insert into public.horarios (dia_semana, titulo, hora, descricao)
-select * from (values
-  (0, 'Escola Bíblica Dominical', '09:00', null),
-  (0, 'Culto da Família',         '18:00', null),
-  (3, 'Culto de Doutrina',        '19:30', null),
-  (5, 'Culto de Oração',          '19:30', null)
-) v(dia_semana, titulo, hora, descricao)
-where not exists (select 1 from public.horarios);
-
-insert into public.ministerios (nome, descricao)
-select * from (values
-  ('Louvor',             'Ministério de música e louvor.'),
-  ('Círculo de Oração',  'Irmãs que se reúnem para orar pela igreja.'),
-  ('Jovens',             'Mocidade da congregação.'),
-  ('Crianças',           'Ministério infantil e escola bíblica das crianças.'),
-  ('Senhores',           'Ministério dos varões.')
-) v(nome, descricao)
-where not exists (select 1 from public.ministerios);
+-- Horários dos cultos e ministérios NÃO vêm pré-cadastrados: a liderança cadastra os reais pelo app.
 
 -- =====================================================================
 --  PRIMEIRO ACESSO À LIDERANÇA

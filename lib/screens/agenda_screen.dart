@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:table_calendar/table_calendar.dart';
 
 import '../models.dart';
+import '../services/ao_vivo.dart';
 import '../services/auth.dart';
 import '../services/db.dart';
 import '../theme.dart';
@@ -28,17 +29,29 @@ class _AgendaScreenState extends State<AgendaScreen> {
   bool _listaDoMes = false;
   String? _erro;
 
+  AoVivo? _aoVivo;
+
   @override
   void initState() {
     super.initState();
     _carregar();
+    // Atualiza sozinho quando a liderança marca, edita ou apaga um evento
+    _aoVivo = AoVivo(['eventos', 'categorias'], () => _carregar(silencioso: true));
   }
 
-  Future<void> _carregar() async {
-    setState(() {
-      _carregando = true;
-      _erro = null;
-    });
+  @override
+  void dispose() {
+    _aoVivo?.parar();
+    super.dispose();
+  }
+
+  Future<void> _carregar({bool silencioso = false}) async {
+    if (!silencioso) {
+      setState(() {
+        _carregando = true;
+        _erro = null;
+      });
+    }
     try {
       final cats = await Db.categorias();
       final evs = await Db.eventos(desde: DateTime.now().subtract(const Duration(days: 400)));

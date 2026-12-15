@@ -39,6 +39,16 @@ class Db {
     await c.from('configuracoes').update(dados).eq('id', 1);
   }
 
+  /// true = pedido público só aparece no mural depois que a liderança aprova
+  static Future<bool> muralComAprovacao() async {
+    try {
+      final r = await c.from('configuracoes').select('mural_aprovacao').eq('id', 1).maybeSingle();
+      return (r?['mural_aprovacao'] ?? true) as bool;
+    } catch (_) {
+      return true;
+    }
+  }
+
   // ---------------- agenda ----------------
   static Future<List<Categoria>> categorias() async {
     final r = await c.from('categorias').select().order('ordem', ascending: true);
@@ -86,9 +96,11 @@ class Db {
     });
   }
 
-  static Future<void> marcarAtendido(int id, {required String quem, String? observacao}) async {
+  /// Encerra um pedido: oração atendida (true) ou não atendida (false). Só a liderança consegue.
+  static Future<void> encerrarPedido(int id,
+      {required bool atendida, required String quem, String? observacao}) async {
     await c.from('pedidos_oracao').update({
-      'status': 'atendido',
+      'status': atendida ? 'atendido' : 'nao_atendido',
       'atendido_por': quem,
       'atendido_em': DateTime.now().toUtc().toIso8601String(),
       'observacao': vazioNull(observacao),

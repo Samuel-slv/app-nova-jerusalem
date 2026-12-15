@@ -43,6 +43,7 @@ class _ConfigAdminState extends State<ConfigAdmin> {
 
   final Map<String, TextEditingController> _c = {};
   String _pixTipo = 'aleatoria';
+  bool _muralAprovacao = true;
   bool _carregando = true;
   bool _salvando = false;
   String? _erro;
@@ -71,6 +72,7 @@ class _ConfigAdminState extends State<ConfigAdmin> {
       final d = await Db.config();
       _c.forEach((k, c) => c.text = (d[k] ?? '').toString());
       _pixTipo = (d['pix_tipo'] ?? 'aleatoria').toString();
+      _muralAprovacao = (d['mural_aprovacao'] ?? true) as bool;
       if (mounted) setState(() => _carregando = false);
     } catch (e) {
       if (mounted) {
@@ -84,7 +86,7 @@ class _ConfigAdminState extends State<ConfigAdmin> {
 
   Future<void> _salvar() async {
     setState(() => _salvando = true);
-    final dados = <String, dynamic>{'pix_tipo': _pixTipo};
+    final dados = <String, dynamic>{'pix_tipo': _pixTipo, 'mural_aprovacao': _muralAprovacao};
     _c.forEach((k, c) => dados[k] = vazio(c.text));
     try {
       await Db.salvarConfig(dados);
@@ -140,6 +142,20 @@ class _ConfigAdminState extends State<ConfigAdmin> {
                           const SizedBox(height: 12),
                         ],
                       ],
+                      const Secao('Mural de oração'),
+                      Card(
+                        color: Colors.white,
+                        surfaceTintColor: Colors.white,
+                        child: SwitchListTile(
+                          value: _muralAprovacao,
+                          onChanged: (v) => setState(() => _muralAprovacao = v),
+                          title: const Text('Aprovar pedidos públicos antes de aparecerem no mural'),
+                          subtitle: Text(_muralAprovacao
+                              ? 'Ligado: a liderança aprova cada pedido público (recomendado, evita conteúdo impróprio '
+                                  'ou dados de outras pessoas no site).'
+                              : 'Desligado: o pedido público aparece no mural assim que é enviado.'),
+                        ),
+                      ),
                       const SizedBox(height: 12),
                       FilledButton.icon(
                         onPressed: _salvando ? null : _salvar,

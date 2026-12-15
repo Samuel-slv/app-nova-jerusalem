@@ -79,8 +79,8 @@ class _LegalScreenState extends State<LegalScreen> {
         ]),
         const _Sec('Quem pode ver o seu pedido', [
           '• Privado: somente o pastor e as pessoas da lista de acesso da liderança.',
-          '• Público: depois de aprovado pela liderança, aparece no Mural de Oração para qualquer pessoa que use o app ou o site, com o seu primeiro nome, o motivo, por quem orar e o texto. O telefone nunca aparece no mural.',
-          '• O mural mostra pedidos de até 120 dias. A liderança pode tirar um pedido do mural a qualquer momento.',
+          '• Público: aparece no Mural de Oração para qualquer pessoa que use o app ou o site, mostrando somente o seu primeiro nome e o texto do pedido. O telefone, o motivo, por quem orar e os demais dados nunca aparecem no mural. Quando a igreja ativa a aprovação, o pedido só aparece depois que a liderança aprova.',
+          '• O mural mostra os pedidos em aberto e, por 60 dias, os que foram encerrados como "oração atendida". A liderança pode tirar um pedido do mural a qualquer momento.',
         ]),
         const _Sec('Com quem os dados são compartilhados', [
           'A igreja não vende nem cede os seus dados. Para funcionar, o app usa estes prestadores de serviço (operadores), que tratam os dados em nome da igreja:',
@@ -96,7 +96,7 @@ class _LegalScreenState extends State<LegalScreen> {
           'O app e o site não usam cookies de publicidade nem de rastreamento. O único armazenamento local serve para manter conectada a pessoa da liderança que fez login. Ele é estritamente necessário e é apagado ao tocar em "Sair".',
         ]),
         const _Sec('Por quanto tempo guardamos', [
-          '• Pedidos de oração: até 12 meses a partir do envio. Depois desse prazo, o próprio sistema os apaga (a limpeza é executada sempre que a liderança acessa a tela de pedidos).',
+          '• Pedidos de oração: ficam guardados enquanto estiverem em aberto, até a liderança encerrá-los (como oração atendida ou não atendida). Depois de encerrados, são apagados após 12 meses. A limpeza é executada sempre que a liderança acessa a tela de pedidos. Você pode pedir a exclusão antes a qualquer momento.',
           '• Contas da liderança: enquanto a pessoa tiver acesso. A conta pode ser excluída pela própria pessoa no app.',
         ]),
         _Sec('Seus direitos', [
@@ -142,7 +142,7 @@ class _LegalScreenState extends State<LegalScreen> {
 
   List<_Sec> _exclusao() => [
         _Sec('Como pedir a exclusão dos seus dados', [
-          '• Pedido de oração: peça a exclusão pelo $_contato, informando seu nome e telefone. A liderança apaga o pedido na Área da Liderança (menu ⋮ > Apagar). Sem pedido, ele é apagado sozinho após 12 meses.',
+          '• Pedido de oração: peça a exclusão pelo $_contato, informando seu nome e telefone. A liderança apaga o pedido na Área da Liderança (menu ⋮ > Apagar). Sem pedido de exclusão, ele é apagado 12 meses depois de ser encerrado pela liderança.',
           '• Conta da liderança: no app, toque no cadeado > Área da Liderança > "Excluir minha conta". O e-mail sai da lista de acesso e o login é apagado. Se você não conseguir entrar, peça a exclusão pelo $_contato.',
           'Os dados são apagados do banco de dados principal. Cópias técnicas de segurança mantidas pelos provedores são descartadas conforme a rotina de cada um.',
         ]),

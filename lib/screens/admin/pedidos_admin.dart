@@ -3,14 +3,18 @@ import 'package:intl/intl.dart';
 
 import '../../config.dart';
 import '../../models.dart';
+import '../../services/ao_vivo.dart';
 import '../../services/auth.dart';
 import '../../services/db.dart';
 import '../../theme.dart';
 import '../../widgets/comum.dart';
 
-/// Pedidos de oração para o pastor e a liderança.
-/// O telefone fica sempre visível (emergências). Ao marcar como atendido,
-/// o app mostra o contato da pessoa para a liderança falar com ela.
+/// Pedidos de oração para o pastor e a liderança (somente lista de acesso).
+///  - Abas: Abertos / Encerrados (encerrados com filtro: atendidas / não atendidas)
+///  - O pedido fica em aberto até alguém da liderança encerrar
+///  - Encerrar: "Oração atendida" ou "Oração não atendida"
+///  - O telefone fica sempre visível para a liderança (emergências)
+///  - A lista se atualiza sozinha quando chega um pedido novo (tempo real)
 class PedidosAdmin extends StatefulWidget {
   const PedidosAdmin({super.key});
   @override
@@ -21,20 +25,33 @@ class _PedidosAdminState extends State<PedidosAdmin> {
   static String _ultimoQuem = '';
   List<PedidoOracao>? _pedidos;
   String? _erro;
+  String _filtroEncerrados = 'todos'; // todos | atendido | nao_atendido
+  AoVivo? _aoVivo;
 
   @override
   void initState() {
     super.initState();
     if (_ultimoQuem.isEmpty) _ultimoQuem = (Auth.emailAtual ?? '').split('@').first;
-    // Política de retenção: apaga pedidos com mais de 12 meses
+    // Retenção: apaga encerrados há mais de 12 meses (abertos nunca são apagados)
     Db.limparPedidosAntigos().catchError((_) => 0).whenComplete(_carregar);
+    _aoVivo = AoVivo(['pedidos_oracao'], _carregar);
+  }
+
+  @override
+  void dispose() {
+    _aoVivo?.parar();
+    super.dispose();
   }
 
   Future<void> _carregar() async {
-    setState(() => _erro = null);
     try {
       final p = await Db.todosPedidos();
-      if (mounted) setState(() => _pedidos = p);
+      if (mounted) {
+        setState(() {
+          _pedidos = p;
+          _erro = null;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _erro = '$e');
     }
@@ -44,47 +61,76 @@ class _PedidosAdminState extends State<PedidosAdmin> {
       'Olá, ${p.primeiroNome}! A paz do Senhor. Aqui é $quem, da ${Config.nomeCongregacao}. '
       'Recebemos o seu pedido de oração e estamos orando com você. Como você está?';
 
-  Future<void> _marcarAtendido(PedidoOracao p) async {
+  // ------------------------------------------------------------------ encerrar
+  Future<void> _encerrar(PedidoOracao p) async {
     final quem = TextEditingController(text: _ultimoQuem);
     final obs = TextEditingController();
+    bool? atendida;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Marcar como atendido'),
-        content: SizedBox(
-          width: 400,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              controller: quem,
-              decoration: const InputDecoration(labelText: 'Quem atendeu', hintText: 'Ex.: Pr. João, Irmã Maria'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: const Text('Encerrar pedido'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Pedido de ${p.nome ?? 'Anônimo'}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 12),
+                _OpcaoEncerrar(
+                  selecionada: atendida == true,
+                  icone: Icons.celebration_outlined,
+                  cor: const Color(0xFF15803D),
+                  titulo: 'Oração atendida',
+                  texto: 'A pessoa informou que o pedido foi atendido.',
+                  onTap: () => setD(() => atendida = true),
+                ),
+                const SizedBox(height: 8),
+                _OpcaoEncerrar(
+                  selecionada: atendida == false,
+                  icone: Icons.inventory_2_outlined,
+                  cor: Colors.black54,
+                  titulo: 'Oração não atendida',
+                  texto: 'Encerrar sem essa confirmação.',
+                  onTap: () => setD(() => atendida = false),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: quem,
+                  decoration: const InputDecoration(labelText: 'Quem está encerrando', hintText: 'Ex.: Pr. João'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: obs,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Observação (opcional)', hintText: 'Ex.: Cirurgia correu bem'),
+                ),
+              ]),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: obs,
-              maxLines: 3,
-              decoration: const InputDecoration(labelText: 'Observação (opcional)', hintText: 'Ex.: Visitamos no hospital'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(
+              onPressed: atendida == null ? null : () => Navigator.pop(ctx, true),
+              child: const Text('Encerrar'),
             ),
-          ]),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmar')),
-        ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || atendida == null) return;
     final nomeQuem = quem.text.trim().isEmpty ? 'Liderança' : quem.text.trim();
     _ultimoQuem = nomeQuem;
     try {
-      await Db.marcarAtendido(p.id, quem: nomeQuem, observacao: obs.text);
+      await Db.encerrarPedido(p.id, atendida: atendida!, quem: nomeQuem, observacao: obs.text);
       await _carregar();
-      if (mounted) _mostrarContato(p, nomeQuem);
+      if (mounted) _mostrarContato(p, nomeQuem, atendida!);
     } catch (e) {
       if (mounted) mostrarMsg(context, 'Erro: $e');
     }
   }
 
-  void _mostrarContato(PedidoOracao p, String quem) {
+  void _mostrarContato(PedidoOracao p, String quem, bool atendida) {
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
@@ -92,37 +138,40 @@ class _PedidosAdminState extends State<PedidosAdmin> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Row(children: [
-              Icon(Icons.check_circle, color: Colors.green),
-              SizedBox(width: 8),
-              Text('Pedido atendido!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Row(children: [
+              Icon(atendida ? Icons.celebration : Icons.check_circle, color: const Color(0xFF15803D)),
+              const SizedBox(width: 8),
+              Text(atendida ? 'Encerrado: oração atendida' : 'Encerrado: oração não atendida',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             ]),
             const SizedBox(height: 12),
-            Text('Agora fale com ${p.nome ?? 'a pessoa'}:', style: const TextStyle(fontSize: 15)),
+            Text('Contato de ${p.nome ?? 'a pessoa'}:', style: const TextStyle(fontSize: 15)),
             const SizedBox(height: 4),
             SelectableText(p.telefone ?? 'sem telefone',
                 style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             const SizedBox(height: 16),
-            if (p.telefone != null)
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366)),
-                  onPressed: () => abrirLink(ctx, linkWhatsapp(p.telefone!, texto: _msgWhatsapp(p, quem))),
-                  icon: const Icon(Icons.chat),
-                  label: const Text('WhatsApp'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => abrirLink(ctx, 'tel:${p.telefone!.replaceAll(RegExp(r'[^0-9+]'), '')}'),
-                  icon: const Icon(Icons.phone),
-                  label: const Text('Ligar'),
-                ),
-              ]),
+            if (p.telefone != null) _botoesContato(ctx, p, quem),
           ]),
         ),
       ),
     );
   }
 
+  Widget _botoesContato(BuildContext ctx, PedidoOracao p, String quem) => Wrap(spacing: 8, runSpacing: 8, children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1B7F3B)),
+          onPressed: () => abrirLink(ctx, linkWhatsapp(p.telefone!, texto: _msgWhatsapp(p, quem))),
+          icon: const Icon(Icons.chat),
+          label: const Text('WhatsApp'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => abrirLink(ctx, 'tel:${p.telefone!.replaceAll(RegExp(r'[^0-9+]'), '')}'),
+          icon: const Icon(Icons.phone),
+          label: const Text('Ligar'),
+        ),
+      ]);
+
+  // ------------------------------------------------------------------ outras ações
   Future<void> _acao(PedidoOracao p, String acao) async {
     try {
       switch (acao) {
@@ -135,7 +184,7 @@ class _PedidosAdminState extends State<PedidosAdmin> {
         case 'privado':
           await Db.atualizar('pedidos_oracao', p.id, {'publico': false, 'aprovado_mural': false});
         case 'apagar':
-          if (!await confirmar(context, 'Apagar o pedido de ${p.nome ?? 'Anônimo'}?')) return;
+          if (!await confirmar(context, 'Apagar definitivamente o pedido de ${p.nome ?? 'Anônimo'}?')) return;
           await Db.apagar('pedidos_oracao', p.id);
       }
       _carregar();
@@ -144,47 +193,69 @@ class _PedidosAdminState extends State<PedidosAdmin> {
     }
   }
 
+  // ------------------------------------------------------------------ tela
   @override
   Widget build(BuildContext context) {
-    Widget corpo(bool atendidos) {
-      if (_erro != null) return ErroView(mensagem: _erro!, onTentar: _carregar);
-      if (_pedidos == null) return const Carregando();
-      final l = _pedidos!.where((p) => p.atendido == atendidos).toList();
-      if (!atendidos) {
-        l.sort((a, b) {
-          if (a.urgente != b.urgente) return a.urgente ? -1 : 1;
-          return b.criadoEm.compareTo(a.criadoEm);
-        });
-      }
-      if (l.isEmpty) {
-        return Vazio(texto: atendidos ? 'Nenhum pedido atendido ainda.' : 'Nenhum pedido em aberto. Glória a Deus!');
-      }
-      return RefreshIndicator(
-        onRefresh: _carregar,
-        child: Centralizado(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            children: [for (final p in l) _card(p)],
-          ),
-        ),
-      );
-    }
-
-    final abertos = _pedidos?.where((p) => !p.atendido).length ?? 0;
+    final abertos = _pedidos?.where((p) => p.aberto).length ?? 0;
+    final encerrados = _pedidos?.where((p) => p.encerrado).length ?? 0;
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Pedidos de Oração'),
-          actions: [IconButton(onPressed: _carregar, icon: const Icon(Icons.refresh))],
+          actions: [IconButton(tooltip: 'Atualizar', onPressed: _carregar, icon: const Icon(Icons.refresh))],
           bottom: TabBar(
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
             indicatorColor: Cores.dourado,
-            tabs: [Tab(text: 'Abertos ($abertos)'), const Tab(text: 'Atendidos')],
+            tabs: [Tab(text: 'Abertos ($abertos)'), Tab(text: 'Encerrados ($encerrados)')],
           ),
         ),
-        body: TabBarView(children: [corpo(false), corpo(true)]),
+        body: TabBarView(children: [_lista(abertos: true), _lista(abertos: false)]),
+      ),
+    );
+  }
+
+  Widget _lista({required bool abertos}) {
+    if (_erro != null) return ErroView(mensagem: _erro!, onTentar: _carregar);
+    if (_pedidos == null) return const Carregando();
+    var l = _pedidos!.where((p) => abertos ? p.aberto : p.encerrado).toList();
+    if (!abertos && _filtroEncerrados != 'todos') l = l.where((p) => p.status == _filtroEncerrados).toList();
+    if (abertos) {
+      l.sort((a, b) {
+        if (a.urgente != b.urgente) return a.urgente ? -1 : 1;
+        return b.criadoEm.compareTo(a.criadoEm);
+      });
+    } else {
+      l.sort((a, b) => (b.atendidoEm ?? b.criadoEm).compareTo(a.atendidoEm ?? a.criadoEm));
+    }
+    return RefreshIndicator(
+      onRefresh: _carregar,
+      child: Centralizado(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            if (!abertos)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                child: Wrap(spacing: 8, children: [
+                  for (final f in const [
+                    ['todos', 'Todos'],
+                    ['atendido', 'Atendidas'],
+                    ['nao_atendido', 'Não atendidas'],
+                  ])
+                    ChoiceChip(
+                      label: Text(f[1]),
+                      selected: _filtroEncerrados == f[0],
+                      onSelected: (_) => setState(() => _filtroEncerrados = f[0]),
+                    ),
+                ]),
+              ),
+            if (l.isEmpty)
+              Vazio(texto: abertos ? 'Nenhum pedido em aberto. Glória a Deus!' : 'Nenhum pedido encerrado.'),
+            for (final p in l) _card(p),
+          ],
+        ),
       ),
     );
   }
@@ -196,14 +267,15 @@ class _PedidosAdminState extends State<PedidosAdmin> {
           decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
           child: Text(t, style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w700)),
         );
+    final urgenteAberto = p.urgente && p.aberto;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      color: p.urgente && !p.atendido ? const Color(0xFFFFF1F0) : Colors.white,
+      color: urgenteAberto ? const Color(0xFFFFF1F0) : Colors.white,
       surfaceTintColor: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: p.urgente && !p.atendido ? const BorderSide(color: Color(0xFFC62828), width: 1.5) : BorderSide.none,
+        side: urgenteAberto ? const BorderSide(color: Color(0xFFC62828), width: 1.5) : BorderSide.none,
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 4, 8),
@@ -212,10 +284,12 @@ class _PedidosAdminState extends State<PedidosAdmin> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.nome ?? 'Anônimo', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                Text(DateFormat("dd/MM/yyyy 'às' HH:mm").format(p.criadoEm),
+                Text('Enviado em ${DateFormat("dd/MM/yyyy 'às' HH:mm").format(p.criadoEm)}',
                     style: const TextStyle(color: Colors.black54, fontSize: 12)),
                 Wrap(children: [
-                  if (p.urgente) selo('URGENTE', Color(0xFFC62828)),
+                  if (urgenteAberto) selo('URGENTE', const Color(0xFFC62828)),
+                  if (p.atendido) selo('ORAÇÃO ATENDIDA', const Color(0xFF15803D)),
+                  if (p.naoAtendido) selo('ORAÇÃO NÃO ATENDIDA', Colors.black87),
                   selo(p.publico ? 'PÚBLICO' : 'PRIVADO', p.publico ? const Color(0xFF1D4ED8) : Colors.black87),
                   if (p.publico && !p.aprovadoMural) selo('AGUARDANDO APROVAÇÃO', const Color(0xFFB45309)),
                   if (p.publico && p.aprovadoMural) selo('NO MURAL', const Color(0xFF15803D)),
@@ -228,7 +302,7 @@ class _PedidosAdminState extends State<PedidosAdmin> {
               tooltip: 'Mais opções',
               onSelected: (a) => _acao(p, a),
               itemBuilder: (_) => [
-                if (p.atendido) const PopupMenuItem(value: 'reabrir', child: Text('Reabrir pedido')),
+                if (p.encerrado) const PopupMenuItem(value: 'reabrir', child: Text('Reabrir pedido')),
                 if (p.publico && !p.aprovadoMural)
                   const PopupMenuItem(value: 'aprovar', child: Text('Aprovar para o mural')),
                 if (p.publico && p.aprovadoMural)
@@ -248,15 +322,16 @@ class _PedidosAdminState extends State<PedidosAdmin> {
             child: Text(p.pedido, style: const TextStyle(fontSize: 15)),
           ),
           const SizedBox(height: 8),
-          // Contato sempre visível para a liderança (emergências)
+          // Contato sempre visível para a liderança (emergências) — nunca aparece ao público
           Row(children: [
             const Icon(Icons.phone, size: 16, color: Colors.black54),
             const SizedBox(width: 6),
-            Expanded(child: SelectableText(p.telefone ?? 'sem telefone', style: const TextStyle(fontWeight: FontWeight.w600))),
+            Expanded(
+                child: SelectableText(p.telefone ?? 'sem telefone', style: const TextStyle(fontWeight: FontWeight.w600))),
             if (p.telefone != null) ...[
               IconButton(
                 tooltip: 'WhatsApp',
-                icon: const Icon(Icons.chat, color: Color(0xFF25D366)),
+                icon: const Icon(Icons.chat, color: Color(0xFF1B7F3B)),
                 onPressed: () => abrirLink(context, linkWhatsapp(p.telefone!, texto: _msgWhatsapp(p, _ultimoQuem))),
               ),
               IconButton(
@@ -266,40 +341,88 @@ class _PedidosAdminState extends State<PedidosAdmin> {
               ),
             ],
           ]),
-          if (p.publico && !p.aprovadoMural && !p.atendido)
-            Padding(
-              padding: const EdgeInsets.only(top: 4, right: 8),
-              child: OutlinedButton.icon(
-                onPressed: () => _acao(p, 'aprovar'),
-                icon: const Icon(Icons.public),
-                label: const Text('Aprovar para o mural'),
-              ),
-            ),
-          if (p.atendido)
+          if (p.encerrado)
             Container(
               margin: const EdgeInsets.only(top: 4, right: 12),
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(
+                color: p.atendido ? const Color(0xFFE8F5E9) : const Color(0xFFF1F3F5),
+                borderRadius: BorderRadius.circular(8),
+              ),
               child: Text(
-                'Atendido por ${p.atendidoPor ?? '-'}'
+                '${p.statusTexto} · encerrado por ${p.atendidoPor ?? '-'}'
                 '${p.atendidoEm != null ? ' em ${DateFormat('dd/MM/yyyy').format(p.atendidoEm!)}' : ''}'
                 '${p.observacao != null ? '\n${p.observacao}' : ''}',
-                style: const TextStyle(color: Color(0xFF1B5E20)),
+                style: TextStyle(color: p.atendido ? const Color(0xFF1B5E20) : Colors.black87),
               ),
             )
           else
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.only(right: 8, top: 4),
-                child: FilledButton.icon(
-                  onPressed: () => _marcarAtendido(p),
-                  icon: const Icon(Icons.check),
-                  label: const Text('Marcar como atendido'),
+            Padding(
+              padding: const EdgeInsets.only(right: 8, top: 4),
+              child: Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
+                if (p.publico && !p.aprovadoMural)
+                  OutlinedButton.icon(
+                    onPressed: () => _acao(p, 'aprovar'),
+                    icon: const Icon(Icons.public),
+                    label: const Text('Aprovar para o mural'),
+                  ),
+                FilledButton.icon(
+                  onPressed: () => _encerrar(p),
+                  icon: const Icon(Icons.task_alt),
+                  label: const Text('Encerrar pedido'),
                 ),
-              ),
+              ]),
             ),
         ]),
+      ),
+    );
+  }
+}
+
+class _OpcaoEncerrar extends StatelessWidget {
+  final bool selecionada;
+  final IconData icone;
+  final Color cor;
+  final String titulo;
+  final String texto;
+  final VoidCallback onTap;
+  const _OpcaoEncerrar({
+    required this.selecionada,
+    required this.icone,
+    required this.cor,
+    required this.titulo,
+    required this.texto,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selecionada,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: selecionada ? cor.withValues(alpha: 0.08) : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: selecionada ? cor : Colors.black26, width: selecionada ? 2 : 1),
+          ),
+          child: Row(children: [
+            Icon(icone, color: cor),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(texto, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+              ]),
+            ),
+            Icon(selecionada ? Icons.radio_button_checked : Icons.radio_button_off,
+                color: selecionada ? cor : Colors.black38),
+          ]),
+        ),
       ),
     );
   }

@@ -133,7 +133,7 @@ class PedidoOracao {
   final String pedido;
   final bool publico;
   final bool urgente;
-  final String status; // aberto | atendido
+  final String status; // aberto | atendido | nao_atendido
   final String? atendidoPor;
   final DateTime? atendidoEm;
   final String? observacao;
@@ -159,7 +159,17 @@ class PedidoOracao {
     required this.criadoEm,
   });
 
+  bool get aberto => status == 'aberto';
+  bool get encerrado => status != 'aberto';
   bool get atendido => status == 'atendido';
+  bool get naoAtendido => status == 'nao_atendido';
+
+  /// Texto do status para mostrar na tela
+  String get statusTexto => switch (status) {
+        'atendido' => 'Oração atendida',
+        'nao_atendido' => 'Oração não atendida',
+        _ => 'Em aberto',
+      };
 
   String get primeiroNome {
     final n = (nome ?? '').trim();
@@ -182,6 +192,6 @@ class PedidoOracao {
         observacao: m['observacao'] as String?,
         orando: ((m['orando'] ?? 0) as num).toInt(),
         aprovadoMural: (m['aprovado_mural'] ?? false) as bool,
-        criadoEm: DateTime.parse(m['criado_em'] as String).toLocal(),
+        criadoEm: m['criado_em'] == null ? DateTime.now() : DateTime.parse(m['criado_em'] as String).toLocal(),
       );
 }

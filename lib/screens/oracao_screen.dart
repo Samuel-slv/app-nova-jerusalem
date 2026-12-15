@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../models.dart';
 import '../services/db.dart';
@@ -39,6 +38,18 @@ class _EnviarPedido extends StatefulWidget {
 }
 
 class _EnviarPedidoState extends State<_EnviarPedido> {
+  // Texto exigido pela igreja para quem escolhe tornar o pedido público
+  static const avisoPublico = 'Seu pedido de oração ficará visível publicamente no site. '
+      'Somente seu nome será exibido. Seu número de telefone permanecerá privado e nunca será mostrado publicamente.';
+
+  @override
+  void initState() {
+    super.initState();
+    Db.muralComAprovacao().then((v) {
+      if (mounted) setState(() => _muralComAprovacao = v);
+    });
+  }
+
   final _form = GlobalKey<FormState>();
   final _nome = TextEditingController();
   final _telefone = TextEditingController();
@@ -46,6 +57,7 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
   final _pedido = TextEditingController();
   String? _motivo;
   bool _publico = false;
+  bool _muralComAprovacao = true;
   bool _urgente = false;
   bool _consentiu = false;
   String? _erroConsentimento;
@@ -105,8 +117,11 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
             const SizedBox(height: 8),
             Text(
               _publico
-                  ? 'Depois de aprovado pela liderança, seu pedido aparece no Mural de Oração para a igreja orar com você. '
-                      'Seu telefone fica visível só para o pastor e a liderança.'
+                  ? (_muralComAprovacao
+                      ? 'Depois de aprovado pela liderança, seu pedido aparece no Mural de Oração com o seu nome. '
+                          'Seu telefone fica visível só para o pastor e a liderança.'
+                      : 'Seu pedido já está no Mural de Oração, com o seu nome. '
+                          'Seu telefone fica visível só para o pastor e a liderança.')
                   : 'Seu pedido foi enviado somente para o pastor e a liderança.',
               textAlign: TextAlign.center,
             ),
@@ -212,10 +227,38 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
               selecionada: _publico,
               icone: Icons.groups_outlined,
               titulo: 'Público',
-              texto: 'Depois de aprovado pela liderança, aparece no Mural de Oração para qualquer pessoa ver: '
-                  'primeiro nome, motivo, por quem orar e o texto. O telefone nunca aparece.',
+              texto: 'Aparece no Mural de Oração do site para a igreja orar junto.',
               onTap: () => setState(() => _publico = true),
             ),
+            // Aviso claro, exibido assim que a pessoa escolhe "Público"
+            if (_publico)
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  margin: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF8E1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFB45309)),
+                  ),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(Icons.info_outline, color: Color(0xFF92400E)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text(avisoPublico,
+                            style: TextStyle(color: Color(0xFF78350F), fontSize: 14, height: 1.4, fontWeight: FontWeight.w600)),
+                        if (_muralComAprovacao) ...[
+                          const SizedBox(height: 6),
+                          const Text('Ele aparece no site depois de aprovado pela liderança.',
+                              style: TextStyle(color: Color(0xFF78350F), fontSize: 13)),
+                        ],
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
             const SizedBox(height: 16),
             // LGPD art. 11, I: consentimento específico e destacado para dados sensíveis
             Container(
@@ -240,7 +283,7 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    'Os pedidos são apagados após 12 meses. Você pode pedir a exclusão antes, a qualquer momento.',
+                    'O pedido fica guardado até a liderança encerrá-lo e é apagado 12 meses depois do encerramento. Você pode pedir a exclusão antes, a qualquer momento.',
                     style: TextStyle(fontSize: 12.5, color: Colors.black.withValues(alpha: 0.65)),
                   ),
                 ),
@@ -389,21 +432,11 @@ class _MuralOracaoState extends State<MuralOracao> {
                       const Chip(
                         visualDensity: VisualDensity.compact,
                         backgroundColor: Color(0xFFE8F5E9),
-                        label: Text('Atendido 🙌', style: TextStyle(color: Color(0xFF1B5E20), fontSize: 12)),
+                        label: Text('Oração atendida 🙌', style: TextStyle(color: Color(0xFF1B5E20), fontSize: 12)),
                       ),
                   ]),
-                  Text(
-                    [
-                      if (p.motivo != null) p.motivo!,
-                      DateFormat("dd/MM 'às' HH:mm").format(p.criadoEm),
-                    ].join(' · '),
-                    style: const TextStyle(color: Colors.black54, fontSize: 12),
-                  ),
-                  if (p.porQuem != null) ...[
-                    const SizedBox(height: 6),
-                    Text('Por: ${p.porQuem}', style: const TextStyle(fontStyle: FontStyle.italic)),
-                  ],
-                  const SizedBox(height: 8),
+                  // No mural aparecem SOMENTE o nome e o pedido (nada de telefone ou outros dados)
+                  const SizedBox(height: 6),
                   Text(p.pedido, style: const TextStyle(fontSize: 15)),
                   Row(children: [
                     Text(n == 0 ? 'Seja o primeiro a orar' : '$n ${n == 1 ? 'pessoa orou' : 'pessoas oraram'}',
