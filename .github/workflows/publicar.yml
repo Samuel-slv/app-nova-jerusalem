@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: publicar
@@ -74,6 +76,17 @@ jobs:
           npx --yes wrangler@3 pages project create "$PROJETO_CLOUDFLARE" --production-branch=main || true
           npx --yes wrangler@3 pages deploy build/web --project-name="$PROJETO_CLOUDFLARE" --branch=main --commit-dirty=true
 
+      # Cópia do site para o GitHub Pages (endereço: https://<usuario>.github.io/<repositorio>/)
+      - name: Preparar site para o GitHub Pages
+        run: |
+          rm -rf site_pages && cp -r build/web site_pages
+          sed -i "s#<base href=\"/\">#<base href=\"/${{ github.event.repository.name }}/\">#" site_pages/index.html
+          grep -o '<base href="[^"]*">' site_pages/index.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site_pages
+
       # 2) APK do Android (se falhar, o site já saiu e continua valendo)
       - name: Gerar APK (Android)
         id: apk
@@ -99,3 +112,14 @@ jobs:
             site-web.zip
           make_latest: true
           fail_on_unmatched_files: false
+
+  # Publica o site no GitHub Pages (roda depois do job acima)
+  pages:
+    needs: publicar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
