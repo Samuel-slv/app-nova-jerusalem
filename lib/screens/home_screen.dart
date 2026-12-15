@@ -167,7 +167,15 @@ class _HomeScreenState extends State<HomeScreen> {
       color: Colors.black.withValues(alpha: 0.85),
       padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
       child: Row(children: [
-        Image.asset('assets/logo.png', height: 42, semanticLabel: 'Logo ${Config.nomeCampo}', errorBuilder: (_, __, ___) => const SizedBox(height: 42)),
+        Container(
+          width: 50,
+          height: 50,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+          child: Image.asset('assets/logo.png',
+              semanticLabel: 'Logo Nova Jerusalém, AD3 Assembleia de Deus',
+              errorBuilder: (_, __, ___) => const SizedBox()),
+        ),
         const SizedBox(width: 10),
         const Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

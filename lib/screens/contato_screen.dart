@@ -70,7 +70,15 @@ class _ContatoScreenState extends State<ContatoScreen> {
                   padding: const EdgeInsets.all(24),
                   color: Cores.azul,
                   child: Column(children: [
-                    Image.asset('assets/logo.png', height: 70, semanticLabel: 'Logo ${Config.nomeCampo}', errorBuilder: (_, __, ___) => const SizedBox()),
+                    Container(
+                      width: 110,
+                      height: 110,
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                      child: Image.asset('assets/logo.png',
+                          semanticLabel: 'Logo Nova Jerusalém, AD3 Assembleia de Deus',
+                          errorBuilder: (_, __, ___) => const SizedBox()),
+                    ),
                     const SizedBox(height: 8),
                     const Text(Config.nomeCampo,
                         style: TextStyle(color: Cores.dourado, fontWeight: FontWeight.bold, letterSpacing: 1)),
