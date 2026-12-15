@@ -138,6 +138,7 @@ class PedidoOracao {
   final DateTime? atendidoEm;
   final String? observacao;
   final int orando;
+  final bool aprovadoMural;
   final DateTime criadoEm;
 
   const PedidoOracao({
@@ -154,6 +155,7 @@ class PedidoOracao {
     this.atendidoEm,
     this.observacao,
     this.orando = 0,
+    this.aprovadoMural = false,
     required this.criadoEm,
   });
 
@@ -179,6 +181,7 @@ class PedidoOracao {
         atendidoEm: m['atendido_em'] == null ? null : DateTime.parse(m['atendido_em'] as String).toLocal(),
         observacao: m['observacao'] as String?,
         orando: ((m['orando'] ?? 0) as num).toInt(),
+        aprovadoMural: (m['aprovado_mural'] ?? false) as bool,
         criadoEm: DateTime.parse(m['criado_em'] as String).toLocal(),
       );
 }

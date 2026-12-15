@@ -100,6 +100,7 @@ class _HorariosScreenState extends State<HorariosScreen> {
                       surfaceTintColor: Colors.white,
                       child: ListTile(
                         leading: Container(
+                          // Hora em destaque (texto branco sobre azul escuro: contraste alto)
                           width: 64,
                           alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(vertical: 8),

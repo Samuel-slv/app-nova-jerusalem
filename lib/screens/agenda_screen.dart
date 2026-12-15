@@ -425,8 +425,8 @@ class EventoDetalhes extends StatelessWidget {
                       const Spacer(),
                       TextButton.icon(
                         onPressed: onApagar,
-                        icon: const Icon(Icons.delete_outline, color: Colors.red),
-                        label: const Text('Apagar', style: TextStyle(color: Colors.red)),
+                        icon: const Icon(Icons.delete_outline, color: Color(0xFFC62828)),
+                        label: const Text('Apagar', style: TextStyle(color: Color(0xFFC62828))),
                       ),
                     ]),
                   ),

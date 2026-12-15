@@ -16,6 +16,9 @@ t = re.sub(r'android:label="[^"]*"', f'android:label="{NOME_CURTO}"', t, count=1
 if "android.permission.INTERNET" not in t:
     t = re.sub(r"(<manifest[^>]*>)",
                r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>', t, count=1)
+# não incluir dados do app (sessão de login) no backup automático do Android
+if "android:allowBackup" not in t:
+    t = t.replace("<application", '<application\n        android:allowBackup="false"\n        android:fullBackupContent="false"', 1)
 m.write_text(t, encoding="utf-8")
 
 # ---------- Web / PWA ----------

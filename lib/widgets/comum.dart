@@ -253,7 +253,7 @@ class _FormDialogState extends State<_FormDialog> {
         if (widget.podeApagar)
           TextButton(
             onPressed: () => Navigator.pop(context, {'_apagar': true}),
-            child: const Text('Apagar', style: TextStyle(color: Colors.red)),
+            child: const Text('Apagar', style: TextStyle(color: Color(0xFFC62828))),
           ),
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
         FilledButton(

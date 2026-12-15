@@ -34,36 +34,82 @@ class Auth {
     await verificar();
     if (!isAdmin.value) {
       await _c.auth.signOut();
-      return 'Este e-mail não está na lista de acesso da liderança.';
+      return 'Acesso não liberado. Se você recebeu um código de convite, use "Primeiro acesso".';
     }
     return null;
   }
 
-  /// Primeiro acesso: a pessoa já foi incluída na lista e cria a própria senha.
-  static Future<String?> primeiroAcesso(String email, String senha) async {
+  /// Primeiro acesso: a pessoa foi incluída na lista e recebeu um código de convite.
+  /// Cria a senha (ou entra, se já criou) e ativa o acesso com o código.
+  /// O primeiro administrador (cadastrado direto no banco) já vem ativado e não precisa de código.
+  static Future<String?> primeiroAcesso(String email, String senha, String codigo) async {
     final e = email.trim().toLowerCase();
     try {
-      final autorizado = await _c.rpc('email_autorizado', params: {'p_email': e});
-      if (autorizado != true) {
-        return 'Este e-mail não está na lista de acesso. Peça ao pastor para incluir você.';
-      }
       final r = await _c.auth.signUp(email: e, password: senha);
       if (r.session == null) {
-        return 'Conta criada, mas o Supabase está pedindo confirmação por e-mail. '
+        return 'O Supabase está pedindo confirmação por e-mail. '
             'Peça a quem configurou o app para desligar "Confirm email" no Supabase.';
       }
     } on AuthException catch (err) {
       final m = err.message.toLowerCase();
       if (m.contains('already') || m.contains('registered') || m.contains('exists')) {
-        return 'Este e-mail já tem senha. Use o botão "Entrar".';
+        // Já criou a senha antes: tenta entrar com ela para ativar o código
+        try {
+          await _c.auth.signInWithPassword(email: e, password: senha);
+        } on AuthException {
+          return 'Este e-mail já tem senha. Use "Entrar" ou digite a senha que você criou.';
+        }
+      } else if (m.contains('password')) {
+        return 'Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.';
+      } else {
+        return err.message;
       }
-      if (m.contains('password')) return 'A senha precisa ter pelo menos 6 caracteres.';
-      return err.message;
     } catch (err) {
-      return 'Não foi possível criar o acesso. ($err)';
+      return 'Não foi possível criar o acesso. Verifique a internet.';
+    }
+
+    if (codigo.trim().isNotEmpty) {
+      try {
+        final res = await _c.rpc('ativar_acesso', params: {'p_codigo': codigo.trim()});
+        switch (res) {
+          case 'codigo_errado':
+            await sair();
+            return 'Código de convite incorreto.';
+          case 'expirado':
+            await sair();
+            return 'O código venceu. Peça um novo código ao pastor.';
+          case 'bloqueado':
+            await sair();
+            return 'Muitas tentativas erradas. Peça um novo código ao pastor.';
+          case 'nao_listado':
+            await sair();
+            return 'Este e-mail não está na lista de acesso.';
+        }
+      } catch (_) {
+        await sair();
+        return 'Não foi possível ativar o acesso. Tente de novo.';
+      }
     }
     await verificar();
-    return isAdmin.value ? null : 'Acesso não liberado. Fale com o pastor.';
+    if (!isAdmin.value) {
+      await sair();
+      return 'Acesso ainda não ativado. Digite o código de convite que o pastor enviou.';
+    }
+    return null;
+  }
+
+  static Future<String?> excluirMinhaConta() async {
+    try {
+      await _c.rpc('excluir_minha_conta');
+    } catch (e) {
+      final m = '$e';
+      if (m.contains('último administrador')) {
+        return 'Você é o único administrador ativo. Dê acesso a outra pessoa antes de excluir a sua conta.';
+      }
+      return 'Não foi possível excluir a conta. ($e)';
+    }
+    await sair();
+    return null;
   }
 
   static Future<void> sair() async {

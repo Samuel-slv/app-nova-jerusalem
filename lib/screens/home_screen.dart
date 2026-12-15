@@ -114,6 +114,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Image.asset(
             'assets/fundo.jpg',
             fit: BoxFit.cover,
+            excludeFromSemantics: true,
             errorBuilder: (_, __, ___) => Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
@@ -145,6 +146,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       childAspectRatio: 0.78,
                       children: [for (final i in itens) _Botao(item: i)],
                     ),
+                    const SizedBox(height: 20),
+                    Wrap(alignment: WrapAlignment.center, children: [
+                      _LinkRodape('Privacidade', () => Navigator.pushNamed(context, '/privacidade')),
+                      _LinkRodape('Termos de uso', () => Navigator.pushNamed(context, '/termos')),
+                      _LinkRodape('Exclusão de dados', () => Navigator.pushNamed(context, '/exclusao-de-dados')),
+                    ]),
                   ]),
                 ),
               ),
@@ -160,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
       color: Colors.black.withValues(alpha: 0.85),
       padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
       child: Row(children: [
-        Image.asset('assets/logo.png', height: 42, errorBuilder: (_, __, ___) => const SizedBox(height: 42)),
+        Image.asset('assets/logo.png', height: 42, semanticLabel: 'Logo ${Config.nomeCampo}', errorBuilder: (_, __, ___) => const SizedBox(height: 42)),
         const SizedBox(width: 10),
         const Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -236,7 +243,11 @@ class _Botao extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return Semantics(
+      button: true,
+      label: item.titulo,
+      excludeSemantics: true,
+      child: InkWell(
       borderRadius: BorderRadius.circular(22),
       onTap: item.onTap,
       child: Column(children: [
@@ -266,6 +277,20 @@ class _Botao extends StatelessWidget {
           ),
         ),
       ]),
+      ),
     );
   }
+}
+
+class _LinkRodape extends StatelessWidget {
+  final String texto;
+  final VoidCallback onTap;
+  const _LinkRodape(this.texto, this.onTap);
+  @override
+  Widget build(BuildContext context) => TextButton(
+        onPressed: onTap,
+        child: Text(texto,
+            style: const TextStyle(color: Colors.white, fontSize: 13, decoration: TextDecoration.underline,
+                decorationColor: Colors.white)),
+      );
 }

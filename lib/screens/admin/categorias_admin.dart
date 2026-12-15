@@ -42,7 +42,12 @@ class _CategoriasAdminState extends State<CategoriasAdmin> {
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final h in paletaCores)
-                  GestureDetector(
+                  Semantics(
+                    button: true,
+                    selected: cor == h,
+                    label: 'Cor ${paletaCores.indexOf(h) + 1}${cor == h ? ', selecionada' : ''}',
+                    child: InkWell(
+                    customBorder: const CircleBorder(),
                     onTap: () => setD(() => cor = h),
                     child: Container(
                       width: 36,
@@ -55,6 +60,7 @@ class _CategoriasAdminState extends State<CategoriasAdmin> {
                       child: cor == h ? const Icon(Icons.check, color: Colors.white, size: 20) : null,
                     ),
                   ),
+                  ),
               ]),
             ]),
           ),
@@ -62,7 +68,7 @@ class _CategoriasAdminState extends State<CategoriasAdmin> {
             if (c != null)
               TextButton(
                 onPressed: () => Navigator.pop(ctx, '_apagar'),
-                child: const Text('Apagar', style: TextStyle(color: Colors.red)),
+                child: const Text('Apagar', style: TextStyle(color: Color(0xFFC62828))),
               ),
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
             FilledButton(onPressed: () => Navigator.pop(ctx, 'salvar'), child: const Text('Salvar')),

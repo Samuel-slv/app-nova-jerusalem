@@ -56,7 +56,7 @@ class _OfertarScreenState extends State<OfertarScreen> {
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                const Icon(Icons.volunteer_activism, size: 48, color: Cores.dourado),
+                const ExcludeSemantics(child: Icon(Icons.volunteer_activism, size: 48, color: Cores.dourado)),
                 const SizedBox(height: 10),
                 const Text(
                   '"Cada um contribua segundo propôs no seu coração; não com tristeza, ou por necessidade; '
@@ -77,7 +77,12 @@ class _OfertarScreenState extends State<OfertarScreen> {
                       const Text('Dízimos e Ofertas via PIX',
                           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                       const SizedBox(height: 16),
-                      QrImageView(data: payload, size: 220, backgroundColor: Colors.white),
+                      Semantics(
+                        label: 'QR Code do PIX da igreja. Use o botão Copiar PIX Copia e Cola abaixo se não puder ler o código.',
+                        image: true,
+                        child: ExcludeSemantics(
+                            child: QrImageView(data: payload, size: 220, backgroundColor: Colors.white)),
+                      ),
                       const SizedBox(height: 6),
                       const Text('Aponte a câmera do app do seu banco',
                           style: TextStyle(color: Colors.black54, fontSize: 12)),

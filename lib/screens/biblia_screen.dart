@@ -79,7 +79,7 @@ class _ListaLivros extends StatelessWidget {
           final l = lista[i];
           return ListTile(
             title: Text(l.nome),
-            trailing: Text('${l.capitulos} cap.', style: const TextStyle(color: Colors.black45)),
+            trailing: Text('${l.capitulos} cap.', style: const TextStyle(color: Colors.black54)),
             onTap: () {
               if (l.capitulos == 1) {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => LeituraScreen(livro: l, capitulo: 1)));
@@ -233,7 +233,7 @@ class _LeituraScreenState extends State<LeituraScreen> {
                               TextSpan(
                                 text: '${v.key} ',
                                 style: TextStyle(
-                                    fontSize: _tamanho * 0.65, color: Cores.dourado, fontWeight: FontWeight.bold),
+                                    fontSize: _tamanho * 0.65, color: const Color(0xFF8A6A00), fontWeight: FontWeight.bold),
                               ),
                               TextSpan(text: '${v.value} '),
                             ],
@@ -242,7 +242,7 @@ class _LeituraScreenState extends State<LeituraScreen> {
                       ),
                       const SizedBox(height: 24),
                       const Text('Almeida Revista e Corrigida (1911) · bible-api.com',
-                          textAlign: TextAlign.center, style: TextStyle(color: Colors.black38, fontSize: 11)),
+                          textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
                     ],
                   ),
                 ),

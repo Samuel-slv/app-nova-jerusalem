@@ -11,35 +11,112 @@ create table if not exists public.admins (
   nome       text,
   criado_em  timestamptz not null default now()
 );
+-- Convite: o pastor gera um código; a pessoa só ativa o acesso com ele
+alter table public.admins add column if not exists ativado        boolean not null default false;
+alter table public.admins add column if not exists convite_hash   text;
+alter table public.admins add column if not exists convite_expira timestamptz;
+alter table public.admins add column if not exists tentativas     int not null default 0;
 
--- Quem está logado está na lista de acesso?
+-- Quem está logado está na lista de acesso E já ativou com o código?
 create or replace function public.is_admin()
 returns boolean language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from public.admins
     where lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and ativado
   );
 $$;
 
--- Usado no "Primeiro acesso": o e-mail foi liberado pelo pastor?
-create or replace function public.email_autorizado(p_email text)
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.admins where lower(email) = lower(trim(p_email)));
+-- Versão antiga (revelava quem está na lista): removida
+drop function if exists public.email_autorizado(text);
+
+-- Liderança gera (ou renova) o código de convite de alguém. Validade: 7 dias.
+create or replace function public.gerar_convite(p_email text, p_nome text default null)
+returns text language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_email  text := lower(trim(p_email));
+  v_codigo text := upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8));
+begin
+  if not public.is_admin() then raise exception 'sem permissão'; end if;
+  if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'e-mail inválido'; end if;
+  if exists (select 1 from public.admins where email = v_email and ativado) then
+    raise exception 'esta pessoa já tem acesso ativo';
+  end if;
+  insert into public.admins (email, nome, ativado, convite_hash, convite_expira, tentativas)
+  values (v_email, nullif(trim(p_nome), ''), false,
+          encode(sha256(convert_to(v_codigo, 'UTF8')), 'hex'), now() + interval '7 days', 0)
+  on conflict (email) do update
+    set nome = coalesce(excluded.nome, public.admins.nome),
+        convite_hash = excluded.convite_hash,
+        convite_expira = excluded.convite_expira,
+        tentativas = 0;
+  return v_codigo;
+end;
 $$;
 
--- Lista de acesso com a informação se a pessoa já criou a senha (só liderança vê)
+-- A pessoa (já logada com a senha que criou) ativa o acesso com o código
+create or replace function public.ativar_acesso(p_codigo text)
+returns text language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  r public.admins%rowtype;
+begin
+  select * into r from public.admins where email = v_email;
+  if not found then return 'nao_listado'; end if;
+  if r.ativado then return 'ok'; end if;
+  if r.convite_hash is null or r.convite_expira < now() then return 'expirado'; end if;
+  if r.tentativas >= 5 then return 'bloqueado'; end if;
+  if encode(sha256(convert_to(upper(trim(p_codigo)), 'UTF8')), 'hex') <> r.convite_hash then
+    update public.admins set tentativas = tentativas + 1 where email = v_email;
+    return 'codigo_errado';
+  end if;
+  update public.admins
+     set ativado = true, convite_hash = null, convite_expira = null, tentativas = 0
+   where email = v_email;
+  return 'ok';
+end;
+$$;
+
+-- Lista de acesso para a tela da liderança
+drop function if exists public.equipe_lista();
 create or replace function public.equipe_lista()
-returns table (email text, nome text, tem_conta boolean)
+returns table (email text, nome text, ativado boolean, tem_conta boolean, convite_expira timestamptz)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.is_admin() then
     raise exception 'sem permissão';
   end if;
   return query
-    select a.email, a.nome,
-           exists (select 1 from auth.users u where lower(u.email) = lower(a.email))
+    select a.email, a.nome, a.ativado,
+           exists (select 1 from auth.users u where lower(u.email) = lower(a.email)),
+           a.convite_expira
     from public.admins a
     order by a.criado_em;
+end;
+$$;
+
+-- Nunca deixar o app sem nenhum administrador ativo
+create or replace function public.proteger_ultimo_admin()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if old.ativado and not exists (select 1 from public.admins where ativado and email <> old.email) then
+    raise exception 'não é possível remover o último administrador ativo';
+  end if;
+  return old;
+end;
+$$;
+drop trigger if exists proteger_ultimo_admin on public.admins;
+create trigger proteger_ultimo_admin before delete on public.admins
+  for each row execute function public.proteger_ultimo_admin();
+
+-- Excluir a própria conta (exigência da LGPD e da Google Play)
+create or replace function public.excluir_minha_conta()
+returns void language plpgsql volatile security definer set search_path = public, auth as $$
+declare v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+begin
+  if auth.uid() is null then raise exception 'não autenticado'; end if;
+  delete from public.admins where email = v_email;   -- o gatilho impede apagar o último admin
+  delete from auth.users where id = auth.uid();
 end;
 $$;
 
@@ -51,6 +128,10 @@ create table if not exists public.configuracoes (
   instagram text, youtube text, facebook text,
   pix_tipo text default 'aleatoria', pix_chave text, pix_favorecido text, pix_cidade text, pix_banco text
 );
+alter table public.configuracoes add column if not exists razao_social       text;
+alter table public.configuracoes add column if not exists cnpj               text;
+alter table public.configuracoes add column if not exists encarregado_nome   text;
+alter table public.configuracoes add column if not exists encarregado_email  text;
 insert into public.configuracoes (id) values (1) on conflict do nothing;
 
 -- ---------- AGENDA DO CAMPO ----------
@@ -111,6 +192,45 @@ create table if not exists public.pedidos_oracao (
   criado_em    timestamptz not null default now()
 );
 create index if not exists pedidos_criado_idx on public.pedidos_oracao (criado_em desc);
+-- LGPD: consentimento específico (dados de saúde e convicção religiosa são sensíveis)
+alter table public.pedidos_oracao add column if not exists consentiu        boolean not null default false;
+alter table public.pedidos_oracao add column if not exists consentimento_em timestamptz not null default now();
+alter table public.pedidos_oracao add column if not exists versao_politica  text;
+-- Mural só mostra pedidos públicos depois que a liderança aprovar
+alter table public.pedidos_oracao add column if not exists aprovado_mural   boolean not null default false;
+
+-- Limite contra spam: 3 pedidos por telefone por hora e 30 no total a cada 10 minutos
+create or replace function public.limitar_pedidos()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_tel text := regexp_replace(coalesce(new.telefone, ''), '[^0-9]', '', 'g');
+begin
+  new.consentimento_em := now();
+  if v_tel <> '' and (select count(*) from public.pedidos_oracao
+                      where regexp_replace(coalesce(telefone, ''), '[^0-9]', '', 'g') = v_tel
+                        and criado_em > now() - interval '1 hour') >= 3 then
+    raise exception 'muitos pedidos deste telefone; tente mais tarde';
+  end if;
+  if (select count(*) from public.pedidos_oracao where criado_em > now() - interval '10 minutes') >= 30 then
+    raise exception 'muitos pedidos agora; tente em alguns minutos';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists limitar_pedidos on public.pedidos_oracao;
+create trigger limitar_pedidos before insert on public.pedidos_oracao
+  for each row execute function public.limitar_pedidos();
+
+-- Retenção: pedidos com mais de 12 meses são apagados (a liderança dispara ao abrir a tela)
+create or replace function public.limpar_pedidos_antigos()
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare n int;
+begin
+  if not public.is_admin() then raise exception 'sem permissão'; end if;
+  delete from public.pedidos_oracao where criado_em < now() - interval '12 months';
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
 
 -- Mural: só pedidos PÚBLICOS, só o primeiro nome e SEM telefone
 create or replace function public.pedidos_publicos()
@@ -120,7 +240,7 @@ language sql stable security definer set search_path = public as $$
   select p.id, split_part(coalesce(nullif(trim(p.nome), ''), 'Anônimo'), ' ', 1),
          p.motivo, p.por_quem, p.pedido, true, p.status, p.orando, p.criado_em
   from public.pedidos_oracao p
-  where p.publico and p.criado_em > now() - interval '120 days'
+  where p.publico and p.aprovado_mural and p.criado_em > now() - interval '120 days'
   order by (p.status = 'atendido'), p.criado_em desc
   limit 200;
 $$;
@@ -129,7 +249,7 @@ $$;
 create or replace function public.orar_por(p_id bigint)
 returns int language sql volatile security definer set search_path = public as $$
   update public.pedidos_oracao set orando = orando + 1
-  where id = p_id and publico
+  where id = p_id and publico and aprovado_mural
   returning orando;
 $$;
 
@@ -165,7 +285,8 @@ create policy "lideranca gerencia lista" on public.admins for all to authenticat
 
 drop policy if exists "qualquer um envia" on public.pedidos_oracao;
 create policy "qualquer um envia" on public.pedidos_oracao for insert to anon, authenticated
-  with check (status = 'aberto' and orando = 0 and atendido_por is null and atendido_em is null);
+  with check (status = 'aberto' and orando = 0 and atendido_por is null and atendido_em is null
+              and consentiu and not aprovado_mural);
 
 drop policy if exists "lideranca gerencia pedidos" on public.pedidos_oracao;
 create policy "lideranca gerencia pedidos" on public.pedidos_oracao for all to authenticated
@@ -180,9 +301,11 @@ grant insert, update, delete on public.configuracoes, public.categorias, public.
 grant select on public.admins to authenticated;
 grant insert on public.pedidos_oracao to anon, authenticated;
 grant select, update, delete on public.pedidos_oracao to authenticated;
-grant execute on function public.is_admin(), public.email_autorizado(text), public.pedidos_publicos(),
-  public.orar_por(bigint) to anon, authenticated;
-grant execute on function public.equipe_lista() to authenticated;
+grant execute on function public.is_admin(), public.pedidos_publicos(), public.orar_por(bigint) to anon, authenticated;
+grant execute on function public.equipe_lista(), public.gerar_convite(text, text), public.ativar_acesso(text),
+  public.excluir_minha_conta(), public.limpar_pedidos_antigos() to authenticated;
+revoke execute on function public.gerar_convite(text, text), public.ativar_acesso(text),
+  public.excluir_minha_conta(), public.limpar_pedidos_antigos(), public.equipe_lista() from anon, public;
 
 -- =====================================================================
 --  DADOS INICIAIS (só entram se as tabelas estiverem vazias)
@@ -222,7 +345,9 @@ where not exists (select 1 from public.ministerios);
 -- =====================================================================
 --  PRIMEIRO ACESSO À LIDERANÇA
 --  >>> TROQUE pelo e-mail de quem vai administrar o app <<<
---  Depois, no app: cadeado no topo > "Primeiro acesso" > crie a senha.
+--  Este primeiro e-mail já fica ATIVADO. Faça o primeiro acesso logo em seguida:
+--  no app: cadeado no topo > "Primeiro acesso" > e-mail + senha (o código pode ficar vazio).
+--  As próximas pessoas são incluídas pelo app (Lista de acesso), que gera um código de convite.
 -- =====================================================================
-insert into public.admins (email, nome) values ('SEU-EMAIL-AQUI@gmail.com', 'Pastor')
+insert into public.admins (email, nome, ativado) values ('SEU-EMAIL-AQUI@gmail.com', 'Pastor', true)
 on conflict (email) do nothing;

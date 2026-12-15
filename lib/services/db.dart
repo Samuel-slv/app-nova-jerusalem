@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config.dart';
 import '../models.dart';
 
 /// Todas as conversas com o banco de dados (Supabase) ficam aqui.
@@ -80,6 +81,8 @@ class Db {
       'pedido': pedido.trim(),
       'publico': publico,
       'urgente': urgente,
+      'consentiu': true,
+      'versao_politica': Config.versaoPolitica,
     });
   }
 
@@ -90,6 +93,16 @@ class Db {
       'atendido_em': DateTime.now().toUtc().toIso8601String(),
       'observacao': vazioNull(observacao),
     }).eq('id', id);
+  }
+
+  static Future<void> aprovarNoMural(int id, bool aprovado) async {
+    await c.from('pedidos_oracao').update({'aprovado_mural': aprovado}).eq('id', id);
+  }
+
+  /// Apaga pedidos com mais de 12 meses (política de retenção). Retorna quantos apagou.
+  static Future<int> limparPedidosAntigos() async {
+    final r = await c.rpc('limpar_pedidos_antigos');
+    return (r as num?)?.toInt() ?? 0;
   }
 
   static Future<void> reabrir(int id) async {
@@ -119,8 +132,14 @@ class Db {
     return List<Map<String, dynamic>>.from(r as List);
   }
 
-  static Future<void> adicionarNaEquipe(String email, String? nome) async {
-    await c.from('admins').insert({'email': email.trim().toLowerCase(), 'nome': vazioNull(nome)});
+  /// Inclui (ou renova) alguém na lista e devolve o código de convite (válido por 7 dias).
+  static Future<String> gerarConvite(String email, String? nome) async {
+    final r = await c.rpc('gerar_convite', params: {'p_email': email.trim().toLowerCase(), 'p_nome': vazioNull(nome)});
+    return r as String;
+  }
+
+  static Future<void> excluirMinhaConta() async {
+    await c.rpc('excluir_minha_conta');
   }
 
   static Future<void> removerDaEquipe(String email) async {

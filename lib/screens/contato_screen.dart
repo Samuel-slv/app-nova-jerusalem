@@ -70,7 +70,7 @@ class _ContatoScreenState extends State<ContatoScreen> {
                   padding: const EdgeInsets.all(24),
                   color: Cores.azul,
                   child: Column(children: [
-                    Image.asset('assets/logo.png', height: 70, errorBuilder: (_, __, ___) => const SizedBox()),
+                    Image.asset('assets/logo.png', height: 70, semanticLabel: 'Logo ${Config.nomeCampo}', errorBuilder: (_, __, ___) => const SizedBox()),
                     const SizedBox(height: 8),
                     const Text(Config.nomeCampo,
                         style: TextStyle(color: Cores.dourado, fontWeight: FontWeight.bold, letterSpacing: 1)),
@@ -93,7 +93,7 @@ class _ContatoScreenState extends State<ContatoScreen> {
                 item(Icons.camera_alt_outlined, 'Instagram', v('instagram'),
                     rede(v('instagram'), 'https://instagram.com/'), cor: const Color(0xFFC13584)),
                 item(Icons.play_circle_outline, 'YouTube', v('youtube'),
-                    rede(v('youtube'), 'https://youtube.com/@'), cor: Colors.red),
+                    rede(v('youtube'), 'https://youtube.com/@'), cor: Color(0xFFC62828)),
                 item(Icons.facebook, 'Facebook', v('facebook'),
                     rede(v('facebook'), 'https://facebook.com/'), cor: const Color(0xFF1877F2)),
               ],

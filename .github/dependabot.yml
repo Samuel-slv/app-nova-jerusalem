@@ -1,0 +1,12 @@
+# Avisa (abrindo um pedido de alteração no GitHub) quando houver atualização,
+# inclusive de segurança, nas bibliotecas do app e nas ações da publicação.
+version: 2
+updates:
+  - package-ecosystem: "pub"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"

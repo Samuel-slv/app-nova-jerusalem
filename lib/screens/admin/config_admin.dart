@@ -27,6 +27,12 @@ class _ConfigAdminState extends State<ConfigAdmin> {
       ['youtube', 'YouTube', '@canal ou link'],
       ['facebook', 'Facebook', 'nome da página ou link'],
     ],
+    'Dados legais (aparecem na Política de Privacidade)': [
+      ['razao_social', 'Razão social da igreja (como no CNPJ)', ''],
+      ['cnpj', 'CNPJ', '00.000.000/0000-00'],
+      ['encarregado_nome', 'Encarregado de dados (LGPD) — nome', 'Pessoa que responde sobre dados pessoais'],
+      ['encarregado_email', 'Encarregado de dados — e-mail', ''],
+    ],
     'PIX (dízimos e ofertas)': [
       ['pix_chave', 'Chave PIX', ''],
       ['pix_favorecido', 'Nome do favorecido (como está no banco)', ''],

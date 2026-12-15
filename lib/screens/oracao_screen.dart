@@ -47,6 +47,8 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
   String? _motivo;
   bool _publico = false;
   bool _urgente = false;
+  bool _consentiu = false;
+  String? _erroConsentimento;
   bool _enviando = false;
   bool _enviado = false;
 
@@ -60,7 +62,9 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
   }
 
   Future<void> _enviar() async {
-    if (!_form.currentState!.validate()) return;
+    final ok = _form.currentState!.validate();
+    setState(() => _erroConsentimento = _consentiu ? null : 'Para enviar, marque a autorização acima.');
+    if (!ok || !_consentiu) return;
     setState(() => _enviando = true);
     try {
       await Db.enviarPedido(
@@ -80,7 +84,11 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _enviando = false);
-      mostrarMsg(context, 'Não foi possível enviar. Verifique a internet.');
+      mostrarMsg(
+          context,
+          '$e'.contains('muitos pedidos')
+              ? 'Muitos pedidos enviados agora. Tente novamente mais tarde.'
+              : 'Não foi possível enviar. Verifique a internet.');
     }
   }
 
@@ -97,7 +105,7 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
             const SizedBox(height: 8),
             Text(
               _publico
-                  ? 'Seu pedido está no Mural de Oração e a igreja vai orar com você. '
+                  ? 'Depois de aprovado pela liderança, seu pedido aparece no Mural de Oração para a igreja orar com você. '
                       'Seu telefone fica visível só para o pastor e a liderança.'
                   : 'Seu pedido foi enviado somente para o pastor e a liderança.',
               textAlign: TextAlign.center,
@@ -105,7 +113,7 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
             if (_urgente) ...[
               const SizedBox(height: 8),
               const Text('Marcamos como URGENTE. A liderança pode entrar em contato pelo seu telefone.',
-                  textAlign: TextAlign.center, style: TextStyle(color: Colors.red)),
+                  textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFC62828))),
             ],
             const SizedBox(height: 8),
             const Text('"Orai uns pelos outros" — Tiago 5:16',
@@ -118,6 +126,7 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
                 setState(() {
                   _enviado = false;
                   _urgente = false;
+                  _consentiu = false;
                 });
               },
               child: const Text('Enviar outro pedido'),
@@ -182,10 +191,11 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _urgente,
-              activeColor: Colors.red,
+              activeColor: Color(0xFFC62828),
               onChanged: (v) => setState(() => _urgente = v),
               title: const Text('É urgente / emergência', style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('A liderança verá este pedido em destaque.'),
+              subtitle: const Text('A liderança verá este pedido em destaque. '
+                  'Em emergência ligue 192 (SAMU) ou 188 (CVV, apoio emocional).'),
             ),
             const SizedBox(height: 8),
             const Text('Quem pode ver o seu pedido?', style: TextStyle(fontWeight: FontWeight.w600)),
@@ -202,10 +212,54 @@ class _EnviarPedidoState extends State<_EnviarPedido> {
               selecionada: _publico,
               icone: Icons.groups_outlined,
               titulo: 'Público',
-              texto: 'Aparece no Mural de Oração (só o primeiro nome, sem telefone) para a igreja orar junto.',
+              texto: 'Depois de aprovado pela liderança, aparece no Mural de Oração para qualquer pessoa ver: '
+                  'primeiro nome, motivo, por quem orar e o texto. O telefone nunca aparece.',
               onTap: () => setState(() => _publico = true),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            // LGPD art. 11, I: consentimento específico e destacado para dados sensíveis
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _erroConsentimento != null ? Colors.red : Colors.black26),
+              ),
+              child: CheckboxListTile(
+                value: _consentiu,
+                controlAffinity: ListTileControlAffinity.leading,
+                onChanged: (v) => setState(() {
+                  _consentiu = v ?? false;
+                  if (_consentiu) _erroConsentimento = null;
+                }),
+                title: const Text(
+                  'Autorizo a igreja a guardar e usar os dados deste pedido, inclusive informações de saúde, '
+                  'família ou fé que eu escrever, para orar por mim e para o pastor e a liderança entrarem em contato. '
+                  'Tenho 18 anos ou mais, ou estou enviando com o meu responsável.',
+                  style: TextStyle(fontSize: 13.5, height: 1.35),
+                ),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    'Os pedidos são apagados após 12 meses. Você pode pedir a exclusão antes, a qualquer momento.',
+                    style: TextStyle(fontSize: 12.5, color: Colors.black.withValues(alpha: 0.65)),
+                  ),
+                ),
+              ),
+            ),
+            if (_erroConsentimento != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, left: 4),
+                child: Text(_erroConsentimento!, style: const TextStyle(color: Color(0xFFC62828), fontSize: 13)),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => Navigator.pushNamed(context, '/privacidade'),
+                icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+                label: const Text('Ler a Política de Privacidade'),
+              ),
+            ),
+            const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _enviando ? null : _enviar,
               icon: _enviando
@@ -335,7 +389,7 @@ class _MuralOracaoState extends State<MuralOracao> {
                       const Chip(
                         visualDensity: VisualDensity.compact,
                         backgroundColor: Color(0xFFE8F5E9),
-                        label: Text('Atendido 🙌', style: TextStyle(color: Colors.green, fontSize: 12)),
+                        label: Text('Atendido 🙌', style: TextStyle(color: Color(0xFF1B5E20), fontSize: 12)),
                       ),
                   ]),
                   Text(
@@ -343,7 +397,7 @@ class _MuralOracaoState extends State<MuralOracao> {
                       if (p.motivo != null) p.motivo!,
                       DateFormat("dd/MM 'às' HH:mm").format(p.criadoEm),
                     ].join(' · '),
-                    style: const TextStyle(color: Colors.black45, fontSize: 12),
+                    style: const TextStyle(color: Colors.black54, fontSize: 12),
                   ),
                   if (p.porQuem != null) ...[
                     const SizedBox(height: 6),

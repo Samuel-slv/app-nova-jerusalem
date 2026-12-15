@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 
+import '../../config.dart';
 import '../../services/auth.dart';
 import '../../services/db.dart';
 import '../../theme.dart';
 import '../../widgets/comum.dart';
 
-/// Lista de acesso: só estes e-mails conseguem entrar na Área da Liderança.
+/// Lista de acesso: só estes e-mails, depois de ativados com o código de convite,
+/// entram na Área da Liderança.
 class EquipeAdmin extends StatefulWidget {
   const EquipeAdmin({super.key});
   @override
@@ -28,31 +32,64 @@ class _EquipeAdminState extends State<EquipeAdmin> {
     );
     if (r == null) return;
     final email = (r['email'] ?? '').toString().trim();
-    if (!email.contains('@')) {
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
       if (mounted) mostrarMsg(context, 'E-mail inválido.');
       return;
     }
+    await _gerar(email, r['nome'] as String?);
+  }
+
+  Future<void> _gerar(String email, String? nome) async {
     try {
-      await Db.adicionarNaEquipe(email, r['nome'] as String?);
+      final codigo = await Db.gerarConvite(email, nome);
       _recarregar();
       if (!mounted) return;
+      final texto = 'A paz do Senhor! Você recebeu acesso à Área da Liderança do app da '
+          '${Config.nomeCongregacao}.\n\n'
+          '1. Abra o app e toque no cadeado do topo\n'
+          '2. Escolha "Primeiro acesso"\n'
+          '3. E-mail: $email\n'
+          '4. Crie uma senha e digite o código: $codigo\n\n'
+          'O código vale por 7 dias. Não compartilhe com ninguém.';
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Acesso liberado'),
-          content: Text('Agora peça para a pessoa abrir o app, tocar no cadeado do topo, '
-              'escolher "Primeiro acesso" e criar a senha com o e-mail:\n\n$email'),
-          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendi'))],
+          title: const Text('Código de convite'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Envie este código só para $email:'),
+            const SizedBox(height: 12),
+            SelectableText(codigo,
+                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, letterSpacing: 4, color: Cores.azul)),
+            const SizedBox(height: 8),
+            const Text('Vale por 7 dias. Depois de 5 tentativas erradas ele é bloqueado.',
+                textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 13)),
+          ]),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: texto));
+                mostrarMsg(ctx, 'Mensagem copiada.');
+              },
+              child: const Text('Copiar mensagem'),
+            ),
+            FilledButton.icon(
+              onPressed: () => abrirLink(ctx, linkCompartilharWhatsapp(texto)),
+              icon: const Icon(Icons.chat),
+              label: const Text('Enviar no WhatsApp'),
+            ),
+          ],
         ),
       );
     } catch (e) {
-      if (mounted) mostrarMsg(context, 'Erro (talvez o e-mail já esteja na lista): $e');
+      if (!mounted) return;
+      final m = '$e';
+      mostrarMsg(context, m.contains('já tem acesso') ? 'Esta pessoa já tem acesso ativo.' : 'Erro: $e');
     }
   }
 
   Future<void> _remover(String email) async {
     if (email.toLowerCase() == (Auth.emailAtual ?? '').toLowerCase()) {
-      mostrarMsg(context, 'Você não pode remover o seu próprio acesso.');
+      mostrarMsg(context, 'Para sair da lista, use "Excluir minha conta" na Área da Liderança.');
       return;
     }
     if (!await confirmar(context, 'Remover o acesso de $email?', sim: 'Remover')) return;
@@ -60,8 +97,16 @@ class _EquipeAdminState extends State<EquipeAdmin> {
       await Db.removerDaEquipe(email);
       _recarregar();
     } catch (e) {
-      if (mounted) mostrarMsg(context, 'Erro: $e');
+      if (!mounted) return;
+      mostrarMsg(context, '$e'.contains('último') ? 'Não é possível remover o último administrador ativo.' : 'Erro: $e');
     }
+  }
+
+  String _status(Map<String, dynamic> p) {
+    if (p['ativado'] == true) return 'Acesso ativo';
+    final exp = p['convite_expira'] == null ? null : DateTime.parse(p['convite_expira'] as String).toLocal();
+    if (exp == null || exp.isBefore(DateTime.now())) return 'Convite vencido — gere um novo código';
+    return 'Convite pendente até ${DateFormat('dd/MM').format(exp)}';
   }
 
   @override
@@ -86,8 +131,8 @@ class _EquipeAdminState extends State<EquipeAdmin> {
                 const Padding(
                   padding: EdgeInsets.all(16),
                   child: Text(
-                    'Só os e-mails desta lista entram na Área da Liderança e veem os pedidos de oração privados '
-                    'e os telefones. Quem estiver "aguardando" ainda não criou a senha.',
+                    'Só as pessoas desta lista, depois de ativar o acesso com o código de convite, entram na '
+                    'Área da Liderança e veem pedidos privados e telefones. Dê acesso apenas a quem cuida dos pedidos.',
                     style: TextStyle(color: Colors.black54),
                   ),
                 ),
@@ -97,18 +142,26 @@ class _EquipeAdminState extends State<EquipeAdmin> {
                     color: Colors.white,
                     surfaceTintColor: Colors.white,
                     child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: Cores.azul,
-                        child: Icon(Icons.person, color: Colors.white),
+                      leading: CircleAvatar(
+                        backgroundColor: p['ativado'] == true ? Cores.azul : Colors.grey,
+                        child: const Icon(Icons.person, color: Colors.white),
                       ),
                       title: Text((p['nome'] ?? p['email']) as String),
-                      subtitle: Text('${p['email']}\n${p['tem_conta'] == true ? 'Senha criada ✓' : 'Aguardando primeiro acesso'}'),
+                      subtitle: Text('${p['email']}\n${_status(p)}'),
                       isThreeLine: true,
-                      trailing: IconButton(
-                        tooltip: 'Remover acesso',
-                        icon: const Icon(Icons.person_remove_outlined, color: Colors.red),
-                        onPressed: () => _remover(p['email'] as String),
-                      ),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (p['ativado'] != true)
+                          IconButton(
+                            tooltip: 'Gerar novo código de convite',
+                            icon: const Icon(Icons.vpn_key_outlined),
+                            onPressed: () => _gerar(p['email'] as String, p['nome'] as String?),
+                          ),
+                        IconButton(
+                          tooltip: 'Remover acesso',
+                          icon: const Icon(Icons.person_remove_outlined, color: Color(0xFFC62828)),
+                          onPressed: () => _remover(p['email'] as String),
+                        ),
+                      ]),
                     ),
                   ),
               ],

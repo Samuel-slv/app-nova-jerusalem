@@ -1,15 +1,20 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
 import 'screens/home_screen.dart';
+import 'screens/legal_screen.dart';
 import 'services/auth.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Acessibilidade no site: liga a árvore de leitores de tela (NVDA, VoiceOver, TalkBack)
+  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
   await initializeDateFormatting('pt_BR');
   if (Config.configurado) {
     await Supabase.initialize(url: Config.supabaseUrl, anonKey: Config.supabaseAnonKey);
@@ -34,7 +39,13 @@ class App extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: Config.configurado ? const HomeScreen() : const _FaltaConfigurar(),
+      initialRoute: '/',
+      routes: {
+        '/': (_) => Config.configurado ? const HomeScreen() : const _FaltaConfigurar(),
+        '/privacidade': (_) => const LegalScreen(tipo: TipoLegal.privacidade),
+        '/termos': (_) => const LegalScreen(tipo: TipoLegal.termos),
+        '/exclusao-de-dados': (_) => const LegalScreen(tipo: TipoLegal.exclusao),
+      },
     );
   }
 }

@@ -26,7 +26,8 @@ class _PedidosAdminState extends State<PedidosAdmin> {
   void initState() {
     super.initState();
     if (_ultimoQuem.isEmpty) _ultimoQuem = (Auth.emailAtual ?? '').split('@').first;
-    _carregar();
+    // Política de retenção: apaga pedidos com mais de 12 meses
+    Db.limparPedidosAntigos().catchError((_) => 0).whenComplete(_carregar);
   }
 
   Future<void> _carregar() async {
@@ -127,8 +128,12 @@ class _PedidosAdminState extends State<PedidosAdmin> {
       switch (acao) {
         case 'reabrir':
           await Db.reabrir(p.id);
-        case 'mural':
-          await Db.atualizar('pedidos_oracao', p.id, {'publico': !p.publico});
+        case 'aprovar':
+          await Db.aprovarNoMural(p.id, true);
+        case 'desaprovar':
+          await Db.aprovarNoMural(p.id, false);
+        case 'privado':
+          await Db.atualizar('pedidos_oracao', p.id, {'publico': false, 'aprovado_mural': false});
         case 'apagar':
           if (!await confirmar(context, 'Apagar o pedido de ${p.nome ?? 'Anônimo'}?')) return;
           await Db.apagar('pedidos_oracao', p.id);
@@ -198,7 +203,7 @@ class _PedidosAdminState extends State<PedidosAdmin> {
       surfaceTintColor: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: p.urgente && !p.atendido ? const BorderSide(color: Colors.red, width: 1.5) : BorderSide.none,
+        side: p.urgente && !p.atendido ? const BorderSide(color: Color(0xFFC62828), width: 1.5) : BorderSide.none,
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 4, 8),
@@ -208,21 +213,28 @@ class _PedidosAdminState extends State<PedidosAdmin> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(p.nome ?? 'Anônimo', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 Text(DateFormat("dd/MM/yyyy 'às' HH:mm").format(p.criadoEm),
-                    style: const TextStyle(color: Colors.black45, fontSize: 12)),
+                    style: const TextStyle(color: Colors.black54, fontSize: 12)),
                 Wrap(children: [
-                  if (p.urgente) selo('URGENTE', Colors.red),
-                  selo(p.publico ? 'PÚBLICO' : 'PRIVADO', p.publico ? Colors.blue : Colors.black54),
+                  if (p.urgente) selo('URGENTE', Color(0xFFC62828)),
+                  selo(p.publico ? 'PÚBLICO' : 'PRIVADO', p.publico ? const Color(0xFF1D4ED8) : Colors.black87),
+                  if (p.publico && !p.aprovadoMural) selo('AGUARDANDO APROVAÇÃO', const Color(0xFFB45309)),
+                  if (p.publico && p.aprovadoMural) selo('NO MURAL', const Color(0xFF15803D)),
                   if (p.motivo != null) selo(p.motivo!.toUpperCase(), Cores.azul),
-                  if (p.publico && p.orando > 0) selo('${p.orando} ORARAM', Colors.green),
+                  if (p.publico && p.orando > 0) selo('${p.orando} ORARAM', const Color(0xFF15803D)),
                 ]),
               ]),
             ),
             PopupMenuButton<String>(
+              tooltip: 'Mais opções',
               onSelected: (a) => _acao(p, a),
               itemBuilder: (_) => [
                 if (p.atendido) const PopupMenuItem(value: 'reabrir', child: Text('Reabrir pedido')),
-                PopupMenuItem(value: 'mural', child: Text(p.publico ? 'Tirar do mural (tornar privado)' : 'Colocar no mural')),
-                const PopupMenuItem(value: 'apagar', child: Text('Apagar', style: TextStyle(color: Colors.red))),
+                if (p.publico && !p.aprovadoMural)
+                  const PopupMenuItem(value: 'aprovar', child: Text('Aprovar para o mural')),
+                if (p.publico && p.aprovadoMural)
+                  const PopupMenuItem(value: 'desaprovar', child: Text('Tirar do mural')),
+                if (p.publico) const PopupMenuItem(value: 'privado', child: Text('Tornar privado')),
+                const PopupMenuItem(value: 'apagar', child: Text('Apagar', style: TextStyle(color: Color(0xFFC62828)))),
               ],
             ),
           ]),
@@ -254,6 +266,15 @@ class _PedidosAdminState extends State<PedidosAdmin> {
               ),
             ],
           ]),
+          if (p.publico && !p.aprovadoMural && !p.atendido)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, right: 8),
+              child: OutlinedButton.icon(
+                onPressed: () => _acao(p, 'aprovar'),
+                icon: const Icon(Icons.public),
+                label: const Text('Aprovar para o mural'),
+              ),
+            ),
           if (p.atendido)
             Container(
               margin: const EdgeInsets.only(top: 4, right: 12),

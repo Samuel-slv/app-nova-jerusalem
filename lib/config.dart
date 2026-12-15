@@ -16,5 +16,8 @@ class Config {
   // Link do APK para Android (preenchido sozinho pela publicação automática)
   static const linkApk = String.fromEnvironment('LINK_APK');
 
+  // Data da versão da Política de Privacidade e dos Termos (mude quando alterar o texto)
+  static const versaoPolitica = '15/12/2026';
+
   static bool get configurado => supabaseUrl.startsWith('https://');
 }
