@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../models.dart';
-import '../screens/agenda_screen.dart';
 import '../screens/evento_form_screen.dart';
 import '../services/ao_vivo.dart';
 import '../services/db.dart';
 import '../theme.dart';
 import 'comum.dart';
+import 'evento_widgets.dart';
 
 /// Eventos em Destaque: "Esta semana" (de hoje até sábado) e "Próximos eventos".
 /// Lê tudo da agenda no banco e se atualiza sozinho quando a liderança
@@ -212,7 +212,8 @@ class _EventosDestaqueState extends State<EventosDestaque> {
 }
 
 /// Abre os detalhes de um evento; para a liderança, permite editar ou apagar.
-void abrirEvento(BuildContext context, Evento e, List<Categoria> cats, {VoidCallback? aposMudar}) {
+void abrirEvento(BuildContext context, Evento e, List<Categoria> cats,
+    {VoidCallback? aposMudar, bool gerenciar = false}) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -220,6 +221,7 @@ void abrirEvento(BuildContext context, Evento e, List<Categoria> cats, {VoidCall
     builder: (ctx) => EventoDetalhes(
       evento: e,
       categoria: catPorId(cats, e.categoriaId),
+      gerenciar: gerenciar,
       onEditar: () async {
         Navigator.pop(ctx);
         final ok = await Navigator.push<bool>(

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
@@ -47,6 +49,27 @@ class Db {
     } catch (_) {
       return true;
     }
+  }
+
+  // ---------------- arquivos (imagem do QR Code do PIX) ----------------
+  /// Envia uma imagem para o armazenamento público e devolve (link público, caminho).
+  static Future<(String, String)> enviarImagem(String pasta, List<int> bytes, String extensao) async {
+    final ext = extensao.toLowerCase().replaceAll('jpeg', 'jpg');
+    final tipo = ext == 'png' ? 'image/png' : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
+    final caminho = '$pasta/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await c.storage.from('publico').uploadBinary(
+          caminho,
+          Uint8List.fromList(bytes),
+          fileOptions: FileOptions(contentType: tipo, upsert: true),
+        );
+    return (c.storage.from('publico').getPublicUrl(caminho), caminho);
+  }
+
+  static Future<void> apagarArquivo(String? caminho) async {
+    if (caminho == null || caminho.isEmpty) return;
+    try {
+      await c.storage.from('publico').remove([caminho]);
+    } catch (_) {}
   }
 
   // ---------------- agenda ----------------

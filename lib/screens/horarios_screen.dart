@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../models.dart';
+import '../services/ao_vivo.dart';
 import '../services/auth.dart';
 import '../services/db.dart';
 import '../theme.dart';
 import '../widgets/comum.dart';
 
 class HorariosScreen extends StatefulWidget {
-  const HorariosScreen({super.key});
+  /// true só quando aberta pela Área da Liderança (cadastrar, editar, apagar)
+  final bool gerenciar;
+  const HorariosScreen({super.key, this.gerenciar = false});
   @override
   State<HorariosScreen> createState() => _HorariosScreenState();
 }
@@ -22,10 +25,22 @@ class _HorariosScreenState extends State<HorariosScreen> {
     Campo('descricao', 'Observação (opcional)', dica: 'Ex.: Escola Bíblica antes do culto'),
   ];
 
+  AoVivo? _aoVivo;
+  bool get _podeGerenciar => widget.gerenciar && Auth.isAdmin.value;
+
   @override
   void initState() {
     super.initState();
     _futuro = _carregar();
+    _aoVivo = AoVivo(['horarios'], () {
+      if (mounted) setState(() => _futuro = _carregar());
+    });
+  }
+
+  @override
+  void dispose() {
+    _aoVivo?.parar();
+    super.dispose();
   }
 
   Future<List<Map<String, dynamic>>> _carregar() async {
@@ -66,13 +81,11 @@ class _HorariosScreenState extends State<HorariosScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Horário dos Cultos')),
-      floatingActionButton: ValueListenableBuilder<bool>(
-        valueListenable: Auth.isAdmin,
-        builder: (context, admin, _) => admin
-            ? FloatingActionButton(onPressed: () => _editar(), child: const Icon(Icons.add))
-            : const SizedBox.shrink(),
-      ),
+      appBar: AppBar(title: Text(widget.gerenciar ? 'Horários dos cultos (liderança)' : 'Horário dos Cultos')),
+      floatingActionButton: _podeGerenciar
+          ? FloatingActionButton.extended(
+              onPressed: () => _editar(), icon: const Icon(Icons.add), label: const Text('Novo horário'))
+          : null,
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _futuro,
         builder: (context, snap) {
@@ -110,8 +123,8 @@ class _HorariosScreenState extends State<HorariosScreen> {
                         ),
                         title: Text((h['titulo'] ?? '') as String, style: const TextStyle(fontWeight: FontWeight.w600)),
                         subtitle: h['descricao'] == null ? null : Text(h['descricao'] as String),
-                        trailing: Auth.isAdmin.value ? const Icon(Icons.edit, size: 18) : null,
-                        onTap: Auth.isAdmin.value ? () => _editar(h) : null,
+                        trailing: _podeGerenciar ? const Icon(Icons.edit, size: 18) : null,
+                        onTap: _podeGerenciar ? () => _editar(h) : null,
                       ),
                     ),
                 ],

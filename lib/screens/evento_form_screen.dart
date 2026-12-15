@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../models.dart';
 import '../services/db.dart';
+import '../theme.dart';
 import '../widgets/comum.dart';
 
 /// Marcar / editar um evento na Agenda do Campo (somente liderança).
@@ -117,9 +118,38 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(_editando ? 'Editar evento' : 'Marcar evento')),
       body: Centralizado(
+        max: 600,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Cabeçalho no estilo do "Novo Agendamento" (referência)
+            Container(
+              margin: const EdgeInsets.only(bottom: 18),
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Cores.azulEscuro, Cores.azul]),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), shape: BoxShape.circle),
+                  child: Icon(_editando ? Icons.edit_calendar : Icons.event_available, color: Colors.white, size: 28),
+                ),
+                const SizedBox(height: 8),
+                Text(_editando ? 'Editar evento' : 'Novo evento',
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 2),
+                const Text('Agenda do Campo · AD3 CIADSETA',
+                    style: TextStyle(color: Colors.white70, fontSize: 13)),
+                const SizedBox(height: 12),
+                Container(
+                  height: 4,
+                  width: 120,
+                  decoration: BoxDecoration(color: Cores.dourado, borderRadius: BorderRadius.circular(2)),
+                ),
+              ]),
+            ),
             DropdownButtonFormField<int>(
               value: _categoriaId,
               isExpanded: true,

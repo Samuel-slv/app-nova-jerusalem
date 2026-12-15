@@ -134,6 +134,10 @@ alter table public.configuracoes add column if not exists encarregado_nome   tex
 alter table public.configuracoes add column if not exists encarregado_email  text;
 -- true = pedido público só aparece no mural depois que a liderança aprova
 alter table public.configuracoes add column if not exists mural_aprovacao    boolean not null default true;
+-- Ofertas (PIX): imagem do QR Code enviada pela liderança + mensagem de orientação
+alter table public.configuracoes add column if not exists pix_qr_url         text;
+alter table public.configuracoes add column if not exists pix_qr_path        text;
+alter table public.configuracoes add column if not exists pix_mensagem       text;
 insert into public.configuracoes (id) values (1) on conflict do nothing;
 
 -- ---------- AGENDA DO CAMPO ----------
@@ -319,12 +323,37 @@ do $$
 declare t text;
 begin
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
-    foreach t in array array['eventos', 'categorias', 'pedidos_oracao'] loop
+    foreach t in array array['eventos', 'categorias', 'pedidos_oracao', 'horarios', 'ministerios', 'configuracoes'] loop
       if not exists (select 1 from pg_publication_tables
                      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
         execute format('alter publication supabase_realtime add table public.%I', t);
       end if;
     end loop;
+  end if;
+end $$;
+
+-- Arquivos públicos (imagem do QR Code do PIX): todos podem VER; só a liderança envia, troca ou apaga.
+-- Limite: 2 MB, somente imagens.
+do $$
+begin
+  if exists (select 1 from information_schema.schemata where schema_name = 'storage') then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('publico', 'publico', true, 2097152, array['image/png', 'image/jpeg', 'image/webp'])
+    on conflict (id) do update set public = true, file_size_limit = 2097152,
+      allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];
+
+    drop policy if exists "lideranca envia arquivos" on storage.objects;
+    create policy "lideranca envia arquivos" on storage.objects for insert to authenticated
+      with check (bucket_id = 'publico' and public.is_admin());
+    drop policy if exists "lideranca altera arquivos" on storage.objects;
+    create policy "lideranca altera arquivos" on storage.objects for update to authenticated
+      using (bucket_id = 'publico' and public.is_admin()) with check (bucket_id = 'publico' and public.is_admin());
+    drop policy if exists "lideranca apaga arquivos" on storage.objects;
+    create policy "lideranca apaga arquivos" on storage.objects for delete to authenticated
+      using (bucket_id = 'publico' and public.is_admin());
+    drop policy if exists "todos veem arquivos publicos" on storage.objects;
+    create policy "todos veem arquivos publicos" on storage.objects for select
+      using (bucket_id = 'publico');
   end if;
 end $$;
 

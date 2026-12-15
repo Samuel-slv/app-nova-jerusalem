@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../services/db.dart';
 import '../../widgets/comum.dart';
 
-/// Dados da igreja: endereço, contatos, redes sociais e PIX.
+/// Dados da igreja: endereço, contatos, redes sociais, dados legais e mural.
+/// (O PIX tem tela própria: Área da Liderança > Ofertas (PIX).)
 class ConfigAdmin extends StatefulWidget {
   const ConfigAdmin({super.key});
   @override
@@ -33,16 +34,9 @@ class _ConfigAdminState extends State<ConfigAdmin> {
       ['encarregado_nome', 'Encarregado de dados (LGPD) — nome', 'Pessoa que responde sobre dados pessoais'],
       ['encarregado_email', 'Encarregado de dados — e-mail', ''],
     ],
-    'PIX (dízimos e ofertas)': [
-      ['pix_chave', 'Chave PIX', ''],
-      ['pix_favorecido', 'Nome do favorecido (como está no banco)', ''],
-      ['pix_cidade', 'Cidade da conta', ''],
-      ['pix_banco', 'Banco (opcional)', ''],
-    ],
   };
 
   final Map<String, TextEditingController> _c = {};
-  String _pixTipo = 'aleatoria';
   bool _muralAprovacao = true;
   bool _carregando = true;
   bool _salvando = false;
@@ -71,7 +65,6 @@ class _ConfigAdminState extends State<ConfigAdmin> {
     try {
       final d = await Db.config();
       _c.forEach((k, c) => c.text = (d[k] ?? '').toString());
-      _pixTipo = (d['pix_tipo'] ?? 'aleatoria').toString();
       _muralAprovacao = (d['mural_aprovacao'] ?? true) as bool;
       if (mounted) setState(() => _carregando = false);
     } catch (e) {
@@ -86,7 +79,7 @@ class _ConfigAdminState extends State<ConfigAdmin> {
 
   Future<void> _salvar() async {
     setState(() => _salvando = true);
-    final dados = <String, dynamic>{'pix_tipo': _pixTipo, 'mural_aprovacao': _muralAprovacao};
+    final dados = <String, dynamic>{'mural_aprovacao': _muralAprovacao};
     _c.forEach((k, c) => dados[k] = vazio(c.text));
     try {
       await Db.salvarConfig(dados);
@@ -107,7 +100,7 @@ class _ConfigAdminState extends State<ConfigAdmin> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Dados da igreja e PIX')),
+      appBar: AppBar(title: const Text('Dados da igreja')),
       body: _carregando
           ? const Carregando()
           : _erro != null
@@ -118,21 +111,6 @@ class _ConfigAdminState extends State<ConfigAdmin> {
                     children: [
                       for (final g in _grupos.entries) ...[
                         Secao(g.key),
-                        if (g.key.startsWith('PIX')) ...[
-                          DropdownButtonFormField<String>(
-                            value: _pixTipo,
-                            decoration: const InputDecoration(labelText: 'Tipo da chave PIX'),
-                            items: const [
-                              DropdownMenuItem(value: 'cnpj', child: Text('CNPJ')),
-                              DropdownMenuItem(value: 'cpf', child: Text('CPF')),
-                              DropdownMenuItem(value: 'telefone', child: Text('Telefone')),
-                              DropdownMenuItem(value: 'email', child: Text('E-mail')),
-                              DropdownMenuItem(value: 'aleatoria', child: Text('Chave aleatória')),
-                            ],
-                            onChanged: (v) => setState(() => _pixTipo = v ?? 'aleatoria'),
-                          ),
-                          const SizedBox(height: 12),
-                        ],
                         for (final f in g.value) ...[
                           TextField(
                             controller: _c[f[0]],

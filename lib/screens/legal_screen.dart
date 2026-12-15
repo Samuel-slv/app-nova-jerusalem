@@ -86,7 +86,7 @@ class _LegalScreenState extends State<LegalScreen> {
           'A igreja não vende nem cede os seus dados. Para funcionar, o app usa estes prestadores de serviço (operadores), que tratam os dados em nome da igreja:',
           '• Supabase: banco de dados e login da liderança.',
           '• Cloudflare: hospedagem do site.',
-          '• GitHub: hospedagem do arquivo de instalação para Android.',
+          '• GitHub: hospedagem do site (GitHub Pages) e do código.',
           '• Google (gstatic): arquivos técnicos e fontes usados pela versão web do app.',
           '• bible-api.com: texto da Bíblia, quando você abre a Bíblia.',
           'Alguns desses serviços podem armazenar dados fora do Brasil. Nesse caso, a transferência internacional segue o art. 33 da LGPD.',

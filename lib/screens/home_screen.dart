@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../config.dart';
 import '../services/auth.dart';
+import '../services/pwa.dart';
 import '../theme.dart';
 import '../widgets/comum.dart';
 import '../widgets/eventos_destaque.dart';
@@ -39,33 +40,70 @@ class _HomeScreenState extends State<HomeScreen> {
     _abrir(Auth.isAdmin.value ? const AdminScreen() : const LoginScreen());
   }
 
-  void _instalar() {
+  // ------------------------------------------------------------------ instalar (PWA)
+  Future<void> _instalar() async {
+    final info = pwaInfo();
+    if (info == null) return;
+    if (info.podePrompt) {
+      final r = await pwaInstalar();
+      if (!mounted) return;
+      if (r == 'accepted') {
+        mostrarMsg(context, 'Pronto! O ícone da Nova Jerusalém foi adicionado.');
+        setState(() {});
+        return;
+      }
+      if (r == 'dismissed') return;
+    }
+    if (!mounted) return;
+    final String titulo;
+    final List<String> passos;
+    if (info.ios) {
+      titulo = 'Instalar no iPhone / iPad';
+      passos = info.safari
+          ? [
+              'Toque no botão Compartilhar (o quadrado com a seta para cima), na barra do Safari.',
+              'Role as opções e toque em "Adicionar à Tela de Início".',
+              'Toque em "Adicionar". O ícone da Nova Jerusalém aparece na tela inicial.',
+            ]
+          : [
+              'Abra este endereço no Safari (no iPhone, a instalação só funciona pelo Safari).',
+              'Toque em Compartilhar e depois em "Adicionar à Tela de Início".',
+            ];
+    } else if (info.android) {
+      titulo = 'Instalar no Android';
+      passos = [
+        'No Chrome, toque no menu ⋮ (três pontinhos, no canto de cima).',
+        'Toque em "Instalar app" ou "Adicionar à tela inicial".',
+        'Confirme. O ícone da Nova Jerusalém aparece na tela inicial e abre como aplicativo.',
+      ];
+    } else {
+      titulo = 'Instalar no computador';
+      passos = [
+        'No Chrome ou no Edge, clique no ícone de instalar na barra de endereço (um monitor com uma seta).',
+        'Ou abra o menu do navegador e escolha "Instalar Nova Jerusalém" / "Instalar este site como aplicativo".',
+        'O site passa a abrir em janela própria, como um aplicativo.',
+      ];
+    }
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Instalar o app'),
+        title: Text(titulo),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('iPhone', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          const Text('1. Abra este site no Safari\n'
-              '2. Toque no botão Compartilhar (quadrado com seta)\n'
-              '3. Toque em "Adicionar à Tela de Início"'),
-          const SizedBox(height: 16),
-          const Text('Android', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Text(Config.linkApk.isEmpty
-              ? 'No Chrome, toque nos 3 pontinhos e em "Instalar app" ou "Adicionar à tela inicial".'
-              : 'Baixe o aplicativo pelo botão abaixo e permita a instalação quando o celular pedir.'),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar')),
-          if (Config.linkApk.isNotEmpty)
-            FilledButton.icon(
-              onPressed: () => abrirLink(ctx, Config.linkApk),
-              icon: const Icon(Icons.android),
-              label: const Text('Baixar para Android'),
+          for (var i = 0; i < passos.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                CircleAvatar(
+                  radius: 12,
+                  backgroundColor: Cores.azul,
+                  child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text(passos[i])),
+              ]),
             ),
-        ],
+        ]),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendi'))],
       ),
     );
   }
@@ -81,7 +119,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _Item('Ofertar', Icons.volunteer_activism_outlined, () => _abrir(const OfertarScreen())),
       _Item('Ministérios', Icons.groups_outlined, () => _abrir(const MinisteriosScreen())),
       _Item('Fale Conosco', Icons.mail_outline, () => _abrir(const ContatoScreen())),
-      if (kIsWeb) _Item('Instalar App', Icons.install_mobile, _instalar),
+      if (kIsWeb && !(pwaInfo()?.instalado ?? true))
+        _Item(pwaInfo()?.rotulo ?? 'Instalar aplicativo', Icons.install_mobile, _instalar),
     ];
 
     return Scaffold(

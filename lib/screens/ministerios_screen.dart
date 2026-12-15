@@ -1,18 +1,37 @@
 import 'package:flutter/material.dart';
 
+import '../services/ao_vivo.dart';
 import '../services/auth.dart';
 import '../services/db.dart';
 import '../theme.dart';
 import '../widgets/comum.dart';
 
 class MinisteriosScreen extends StatefulWidget {
-  const MinisteriosScreen({super.key});
+  /// true só quando aberta pela Área da Liderança
+  final bool gerenciar;
+  const MinisteriosScreen({super.key, this.gerenciar = false});
   @override
   State<MinisteriosScreen> createState() => _MinisteriosScreenState();
 }
 
 class _MinisteriosScreenState extends State<MinisteriosScreen> {
   late Future<List<Map<String, dynamic>>> _futuro = Db.lista('ministerios');
+  AoVivo? _aoVivo;
+  bool get _podeGerenciar => widget.gerenciar && Auth.isAdmin.value;
+
+  @override
+  void initState() {
+    super.initState();
+    _aoVivo = AoVivo(['ministerios'], () {
+      if (mounted) setState(() => _futuro = Db.lista('ministerios'));
+    });
+  }
+
+  @override
+  void dispose() {
+    _aoVivo?.parar();
+    super.dispose();
+  }
 
   static const _campos = [
     Campo('nome', 'Nome do ministério', obrigatorio: true, dica: 'Ex.: Círculo de Oração'),
@@ -52,12 +71,10 @@ class _MinisteriosScreenState extends State<MinisteriosScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Ministérios')),
-      floatingActionButton: ValueListenableBuilder<bool>(
-        valueListenable: Auth.isAdmin,
-        builder: (context, admin, _) => admin
-            ? FloatingActionButton(onPressed: () => _editar(), child: const Icon(Icons.add))
-            : const SizedBox.shrink(),
-      ),
+      floatingActionButton: _podeGerenciar
+          ? FloatingActionButton.extended(
+              onPressed: () => _editar(), icon: const Icon(Icons.add), label: const Text('Novo ministério'))
+          : null,
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _futuro,
         builder: (context, snap) {
@@ -104,7 +121,7 @@ class _MinisteriosScreenState extends State<MinisteriosScreen> {
                               label: const Text('Falar com o líder'),
                             ),
                           const Spacer(),
-                          if (Auth.isAdmin.value)
+                          if (_podeGerenciar)
                             TextButton.icon(
                               onPressed: () => _editar(m),
                               icon: const Icon(Icons.edit),

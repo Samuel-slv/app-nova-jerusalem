@@ -10,7 +10,10 @@ import 'categorias_admin.dart';
 import 'config_admin.dart';
 import 'equipe_admin.dart';
 import 'pedidos_admin.dart';
+import 'pix_admin.dart';
 
+/// Área da Liderança: o centro de gerenciamento do site.
+/// Tudo o que é cadastrado aqui aparece sozinho na parte pública (membros só consultam).
 class AdminScreen extends StatelessWidget {
   const AdminScreen({super.key});
 
@@ -38,26 +41,50 @@ class AdminScreen extends StatelessWidget {
       appBar: AppBar(title: const Text('Área da Liderança')),
       body: Centralizado(
         child: ListView(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.only(bottom: 24),
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text('Conectado como ${Auth.emailAtual ?? ''}', style: const TextStyle(color: Colors.black54)),
+            Container(
+              margin: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Cores.azulEscuro, Cores.azul]),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(children: [
+                const Icon(Icons.admin_panel_settings, color: Cores.dourado, size: 34),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Painel de gerenciamento',
+                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+                    Text('Conectado como ${Auth.emailAtual ?? ''}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                  ]),
+                ),
+              ]),
             ),
-            item(Icons.front_hand_outlined, 'Pedidos de oração', 'Públicos e privados, contatos e atendimento',
-                () => abrir(const PedidosAdmin()), cor: Color(0xFFC62828)),
-            item(Icons.calendar_month, 'Agenda do Campo', 'Marcar cultos e eventos no calendário',
-                () => abrir(const AgendaScreen())),
+            const Secao('Programação'),
+            item(Icons.calendar_month, 'Agenda e eventos', 'Novo evento, editar e excluir — aparece na agenda e nos destaques',
+                () => abrir(const AgendaScreen(gerenciar: true))),
+            item(Icons.access_time, 'Horários dos cultos', 'Cultos fixos da semana',
+                () => abrir(const HorariosScreen(gerenciar: true))),
             item(Icons.palette_outlined, 'Tipos de evento e cores', 'Culto geral, ceia, senhoras, jovens...',
                 () => abrir(const CategoriasAdmin())),
-            item(Icons.access_time, 'Horário dos cultos', 'Cultos fixos da semana', () => abrir(const HorariosScreen())),
-            item(Icons.groups_outlined, 'Ministérios', 'Cadastrar e editar ministérios',
-                () => abrir(const MinisteriosScreen())),
-            item(Icons.church_outlined, 'Dados da igreja e PIX', 'Endereço, contatos, redes sociais e chave PIX',
+            const Secao('Ofertas'),
+            item(Icons.qr_code_2, 'Ofertas (PIX)', 'QR Code, chave PIX, titular e orientação',
+                () => abrir(const PixAdmin()), cor: const Color(0xFF15803D)),
+            const Secao('Cuidado pastoral'),
+            item(Icons.front_hand_outlined, 'Pedidos de oração', 'Abertos e encerrados, contatos e mural',
+                () => abrir(const PedidosAdmin()), cor: const Color(0xFFC62828)),
+            const Secao('Igreja'),
+            item(Icons.groups_outlined, 'Ministérios', 'Cadastrar, editar e excluir',
+                () => abrir(const MinisteriosScreen(gerenciar: true))),
+            item(Icons.church_outlined, 'Dados da igreja', 'Endereço, contatos, redes sociais, dados legais e mural',
                 () => abrir(const ConfigAdmin())),
+            const Secao('Acesso'),
             item(Icons.verified_user_outlined, 'Lista de acesso', 'Quem pode entrar nesta área',
-                () => abrir(const EquipeAdmin()), cor: Cores.dourado),
-            item(Icons.privacy_tip_outlined, 'Privacidade e termos', 'O que o app informa às pessoas (LGPD)',
+                () => abrir(const EquipeAdmin()), cor: const Color(0xFF8A6A00)),
+            item(Icons.privacy_tip_outlined, 'Privacidade e termos', 'O que o site informa às pessoas (LGPD)',
                 () => Navigator.pushNamed(context, '/privacidade'), cor: Colors.black54),
             const SizedBox(height: 16),
             Center(
