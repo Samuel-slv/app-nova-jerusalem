@@ -10,7 +10,8 @@ App Android (APK) + site/PWA para iPhone, feito em Flutter com Supabase e Cloudf
 - Ofertar (PIX com QR Code e Copia e Cola)
 - Ministérios
 - Fale Conosco
-- Área da Liderança (cadeado no topo): só e-mails da lista de acesso
+- Área da Liderança (cadeado no topo): só e-mails da lista de acesso, ativados com código de convite
+- Política de Privacidade, Termos de Uso e Exclusão de dados (`/#/privacidade`, `/#/termos`, `/#/exclusao-de-dados`)
 
 ## Onde mexer
 | Arquivo | O que é |
