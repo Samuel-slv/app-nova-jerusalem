@@ -70,15 +70,19 @@ jobs:
       - name: Cabeçalhos de segurança do site
         run: cp ci/_headers build/web/_headers
 
-      - name: Publicar APK em Releases
-        run: cp build/app/outputs/flutter-apk/app-release.apk nova-jerusalem.apk
+      - name: Preparar arquivos da versão
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk nova-jerusalem.apk
+          (cd build/web && zip -qr ../../site-web.zip .)
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: versao-${{ github.run_number }}
           name: Versão ${{ github.run_number }}
-          body: "Baixe o arquivo nova-jerusalem.apk abaixo e instale no Android."
-          files: nova-jerusalem.apk
+          body: "nova-jerusalem.apk: instale no Android. site-web.zip: versão web para testar no computador (VS Code + Live Server)."
+          files: |
+            nova-jerusalem.apk
+            site-web.zip
           make_latest: true
 
       - name: Publicar site no Cloudflare Pages
