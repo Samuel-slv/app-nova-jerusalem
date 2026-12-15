@@ -5,8 +5,10 @@
 class Config {
   // 1) Cole aqui os dados do seu projeto Supabase
   //    (Supabase > Project Settings > API / Data API)
-  static const supabaseUrl = 'COLE_AQUI_A_PROJECT_URL';
-  static const supabaseAnonKey = 'COLE_AQUI_A_CHAVE_ANON_OU_PUBLISHABLE';
+  static const supabaseUrl = 'https://nljoactpuhkaknzoeoqj.supabase.co';
+  static const supabaseAnonKey =
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5sam9hY3RwdWhrYWtuem9lb3FqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNTY5NDQsImV4cCI6MjExMjkzMjk0NH0.G5rR34wI2yvYQxooCA5CjwDqvDssm12NbDDhWMzwJdo';
+  // (chave pública "anon": pode ficar no app; a segurança está nas regras do banco)
 
   // 2) Nomes que aparecem no app
   static const nomeCampo = 'AD3 CIADSETA';
