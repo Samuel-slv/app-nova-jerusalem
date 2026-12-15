@@ -61,19 +61,33 @@ jobs:
       - name: Gerar ícones
         run: dart run flutter_launcher_icons
 
-      - name: Gerar APK (Android)
-        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=LINK_APK=$LINK_APK
-
+      # 1) SITE primeiro (é o produto principal agora)
       - name: Gerar site (web app)
         run: flutter build web --release --build-number=${{ github.run_number }} --dart-define=LINK_APK=$LINK_APK
 
       - name: Cabeçalhos de segurança do site
         run: cp ci/_headers build/web/_headers
 
+      - name: Publicar site no Cloudflare Pages
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          npx --yes wrangler@3 pages project create "$PROJETO_CLOUDFLARE" --production-branch=main || true
+          npx --yes wrangler@3 pages deploy build/web --project-name="$PROJETO_CLOUDFLARE" --branch=main --commit-dirty=true
+
+      # 2) APK do Android (se falhar, o site já saiu e continua valendo)
+      - name: Gerar APK (Android)
+        id: apk
+        continue-on-error: true
+        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=LINK_APK=$LINK_APK
+
       - name: Preparar arquivos da versão
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk nova-jerusalem.apk
           (cd build/web && zip -qr ../../site-web.zip .)
+          if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
+            cp build/app/outputs/flutter-apk/app-release.apk nova-jerusalem.apk
+          else
+            echo "::warning::O APK não foi gerado nesta versão (o site foi publicado normalmente)."
+          fi
 
       - uses: softprops/action-gh-release@v2
         with:
@@ -84,9 +98,4 @@ jobs:
             nova-jerusalem.apk
             site-web.zip
           make_latest: true
-
-      - name: Publicar site no Cloudflare Pages
-        if: env.CLOUDFLARE_API_TOKEN != ''
-        run: |
-          npx --yes wrangler@3 pages project create "$PROJETO_CLOUDFLARE" --production-branch=main || true
-          npx --yes wrangler@3 pages deploy build/web --project-name="$PROJETO_CLOUDFLARE" --branch=main --commit-dirty=true
+          fail_on_unmatched_files: false
