@@ -1,0 +1,372 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../models.dart';
+import '../services/db.dart';
+import '../theme.dart';
+import '../widgets/comum.dart';
+
+/// Pedidos de oração:
+///  - aba "Enviar pedido": a pessoa escolhe PÚBLICO (vai pro mural) ou PRIVADO (só liderança)
+///  - aba "Mural de oração": todos veem os pedidos públicos e tocam em "Orei"
+class OracaoScreen extends StatelessWidget {
+  const OracaoScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Pedidos de Oração'),
+          bottom: const TabBar(
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white70,
+            indicatorColor: Cores.dourado,
+            tabs: [Tab(text: 'Enviar pedido'), Tab(text: 'Mural de oração')],
+          ),
+        ),
+        body: const TabBarView(children: [_EnviarPedido(), MuralOracao()]),
+      ),
+    );
+  }
+}
+
+class _EnviarPedido extends StatefulWidget {
+  const _EnviarPedido();
+  @override
+  State<_EnviarPedido> createState() => _EnviarPedidoState();
+}
+
+class _EnviarPedidoState extends State<_EnviarPedido> {
+  final _form = GlobalKey<FormState>();
+  final _nome = TextEditingController();
+  final _telefone = TextEditingController();
+  final _porQuem = TextEditingController();
+  final _pedido = TextEditingController();
+  String? _motivo;
+  bool _publico = false;
+  bool _urgente = false;
+  bool _enviando = false;
+  bool _enviado = false;
+
+  @override
+  void dispose() {
+    _nome.dispose();
+    _telefone.dispose();
+    _porQuem.dispose();
+    _pedido.dispose();
+    super.dispose();
+  }
+
+  Future<void> _enviar() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() => _enviando = true);
+    try {
+      await Db.enviarPedido(
+        nome: _nome.text,
+        telefone: _telefone.text,
+        motivo: _motivo ?? 'Outro',
+        porQuem: _porQuem.text,
+        pedido: _pedido.text,
+        publico: _publico,
+        urgente: _urgente,
+      );
+      if (!mounted) return;
+      setState(() {
+        _enviando = false;
+        _enviado = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _enviando = false);
+      mostrarMsg(context, 'Não foi possível enviar. Verifique a internet.');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_enviado) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.favorite, color: Cores.dourado, size: 56),
+            const SizedBox(height: 16),
+            const Text('Pedido recebido!', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Text(
+              _publico
+                  ? 'Seu pedido está no Mural de Oração e a igreja vai orar com você. '
+                      'Seu telefone fica visível só para o pastor e a liderança.'
+                  : 'Seu pedido foi enviado somente para o pastor e a liderança.',
+              textAlign: TextAlign.center,
+            ),
+            if (_urgente) ...[
+              const SizedBox(height: 8),
+              const Text('Marcamos como URGENTE. A liderança pode entrar em contato pelo seu telefone.',
+                  textAlign: TextAlign.center, style: TextStyle(color: Colors.red)),
+            ],
+            const SizedBox(height: 8),
+            const Text('"Orai uns pelos outros" — Tiago 5:16',
+                style: TextStyle(fontStyle: FontStyle.italic, color: Colors.black54)),
+            const SizedBox(height: 24),
+            OutlinedButton(
+              onPressed: () {
+                _pedido.clear();
+                _porQuem.clear();
+                setState(() {
+                  _enviado = false;
+                  _urgente = false;
+                });
+              },
+              child: const Text('Enviar outro pedido'),
+            ),
+          ]),
+        ),
+      );
+    }
+
+    String? obrigatorio(String? v) => (v ?? '').trim().isEmpty ? 'Preencha este campo' : null;
+
+    return Centralizado(
+      child: Form(
+        key: _form,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextFormField(
+              controller: _nome,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(labelText: 'Nome completo *'),
+              validator: obrigatorio,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _telefone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Telefone / WhatsApp *',
+                hintText: '(00) 00000-0000',
+                helperText: 'Só o pastor e a liderança veem. Nunca aparece no mural.',
+              ),
+              validator: (v) {
+                final d = (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+                return d.length < 10 ? 'Coloque o número com DDD' : null;
+              },
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<String>(
+              value: _motivo,
+              decoration: const InputDecoration(labelText: 'Motivo da oração *'),
+              items: [for (final m in motivosOracao) DropdownMenuItem(value: m, child: Text(m))],
+              onChanged: (v) => setState(() => _motivo = v),
+              validator: (v) => v == null ? 'Escolha o motivo' : null,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _porQuem,
+              decoration: const InputDecoration(
+                labelText: 'Por quem devemos orar?',
+                hintText: 'Ex.: por mim, pela minha mãe Maria',
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _pedido,
+              maxLines: 5,
+              maxLength: 2000,
+              decoration: const InputDecoration(labelText: 'Conte o seu pedido *', alignLabelWithHint: true),
+              validator: (v) => (v ?? '').trim().length < 3 ? 'Escreva o seu pedido' : null,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _urgente,
+              activeColor: Colors.red,
+              onChanged: (v) => setState(() => _urgente = v),
+              title: const Text('É urgente / emergência', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: const Text('A liderança verá este pedido em destaque.'),
+            ),
+            const SizedBox(height: 8),
+            const Text('Quem pode ver o seu pedido?', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            _Opcao(
+              selecionada: !_publico,
+              icone: Icons.lock_outline,
+              titulo: 'Privado',
+              texto: 'Somente o pastor e a liderança.',
+              onTap: () => setState(() => _publico = false),
+            ),
+            const SizedBox(height: 8),
+            _Opcao(
+              selecionada: _publico,
+              icone: Icons.groups_outlined,
+              titulo: 'Público',
+              texto: 'Aparece no Mural de Oração (só o primeiro nome, sem telefone) para a igreja orar junto.',
+              onTap: () => setState(() => _publico = true),
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: _enviando ? null : _enviar,
+              icon: _enviando
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.send),
+              label: const Text('Enviar pedido'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Opcao extends StatelessWidget {
+  final bool selecionada;
+  final IconData icone;
+  final String titulo;
+  final String texto;
+  final VoidCallback onTap;
+  const _Opcao({
+    required this.selecionada,
+    required this.icone,
+    required this.titulo,
+    required this.texto,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: selecionada ? Cores.azul.withValues(alpha: 0.07) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: selecionada ? Cores.azul : Colors.black12, width: selecionada ? 2 : 1),
+        ),
+        child: Row(children: [
+          Icon(icone, color: selecionada ? Cores.azul : Colors.black45),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(texto, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+            ]),
+          ),
+          Icon(selecionada ? Icons.radio_button_checked : Icons.radio_button_off,
+              color: selecionada ? Cores.azul : Colors.black26),
+        ]),
+      ),
+    );
+  }
+}
+
+class MuralOracao extends StatefulWidget {
+  const MuralOracao({super.key});
+  @override
+  State<MuralOracao> createState() => _MuralOracaoState();
+}
+
+class _MuralOracaoState extends State<MuralOracao> {
+  List<PedidoOracao>? _pedidos;
+  String? _erro;
+  final Map<int, int> _contagem = {};
+  final Set<int> _orei = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _carregar();
+  }
+
+  Future<void> _carregar() async {
+    setState(() => _erro = null);
+    try {
+      final p = await Db.mural();
+      if (mounted) setState(() => _pedidos = p);
+    } catch (e) {
+      if (mounted) setState(() => _erro = '$e');
+    }
+  }
+
+  Future<void> _orar(PedidoOracao p) async {
+    if (_orei.contains(p.id)) return;
+    setState(() {
+      _orei.add(p.id);
+      _contagem[p.id] = (_contagem[p.id] ?? p.orando) + 1;
+    });
+    try {
+      final n = await Db.orarPor(p.id);
+      if (mounted && n > 0) setState(() => _contagem[p.id] = n);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_erro != null) return ErroView(mensagem: _erro!, onTentar: _carregar);
+    if (_pedidos == null) return const Carregando();
+    if (_pedidos!.isEmpty) {
+      return const Vazio(texto: 'Nenhum pedido público no momento.', icone: Icons.front_hand_outlined);
+    }
+    return RefreshIndicator(
+      onRefresh: _carregar,
+      child: Centralizado(
+        child: ListView.builder(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          itemCount: _pedidos!.length,
+          itemBuilder: (context, i) {
+            final p = _pedidos![i];
+            final n = _contagem[p.id] ?? p.orando;
+            final orei = _orei.contains(p.id);
+            return Card(
+              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              color: Colors.white,
+              surfaceTintColor: Colors.white,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(
+                      child: Text(p.primeiroNome, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                    if (p.atendido)
+                      const Chip(
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: Color(0xFFE8F5E9),
+                        label: Text('Atendido 🙌', style: TextStyle(color: Colors.green, fontSize: 12)),
+                      ),
+                  ]),
+                  Text(
+                    [
+                      if (p.motivo != null) p.motivo!,
+                      DateFormat("dd/MM 'às' HH:mm").format(p.criadoEm),
+                    ].join(' · '),
+                    style: const TextStyle(color: Colors.black45, fontSize: 12),
+                  ),
+                  if (p.porQuem != null) ...[
+                    const SizedBox(height: 6),
+                    Text('Por: ${p.porQuem}', style: const TextStyle(fontStyle: FontStyle.italic)),
+                  ],
+                  const SizedBox(height: 8),
+                  Text(p.pedido, style: const TextStyle(fontSize: 15)),
+                  Row(children: [
+                    Text(n == 0 ? 'Seja o primeiro a orar' : '$n ${n == 1 ? 'pessoa orou' : 'pessoas oraram'}',
+                        style: const TextStyle(color: Colors.black54, fontSize: 13)),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: orei ? null : () => _orar(p),
+                      icon: Icon(orei ? Icons.favorite : Icons.front_hand_outlined),
+                      label: Text(orei ? 'Orei' : 'Orei por isso'),
+                    ),
+                  ]),
+                ]),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

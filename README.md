@@ -1,0 +1,24 @@
+# App AD3 CIADSETA · Congregação Nova Jerusalém
+
+App Android (APK) + site/PWA para iPhone, feito em Flutter com Supabase e Cloudflare Pages.
+
+## Telas
+- Horário dos Cultos
+- Agenda do Campo (calendário colorido por tipo: Culto Geral, Santa Ceia, Senhoras, Senhores, Jovens, Quartenal, Crianças…)
+- Pedidos de Oração (público no mural ou privado; urgente; atendimento pela liderança)
+- Bíblia (Almeida Revista e Corrigida 1911)
+- Ofertar (PIX com QR Code e Copia e Cola)
+- Ministérios
+- Fale Conosco
+- Área da Liderança (cadeado no topo): só e-mails da lista de acesso
+
+## Onde mexer
+| Arquivo | O que é |
+|---|---|
+| `lib/config.dart` | chaves do Supabase e nomes |
+| `lib/theme.dart` | cores |
+| `assets/` | logo, ícone e foto de fundo (`fundo.jpg`) |
+| `supabase/banco.sql` | banco de dados (rodar no SQL Editor do Supabase) |
+| `.github/workflows/publicar.yml` | gera o APK e publica o site sozinho |
+
+O passo a passo completo está no guia que veio junto.
