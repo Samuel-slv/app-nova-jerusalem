@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models.dart';
@@ -40,6 +41,13 @@ class Db {
     await c.from('configuracoes').update(dados).eq('id', 1);
   }
 
+  /// Dados do PIX: só o administrador principal altera (regra do banco). Quando quem tenta não é o
+  /// principal, o banco ignora a alteração (e avisa o principal) — aqui isso vira `false`.
+  static Future<bool> salvarPix(Map<String, dynamic> dados) async {
+    final r = await c.from('configuracoes').update(dados).eq('id', 1).select('id');
+    return r.isNotEmpty;
+  }
+
   /// true = pedido público só aparece no mural depois que a liderança aprova
   static Future<bool> muralComAprovacao() async {
     try {
@@ -59,7 +67,8 @@ class Db {
     await c.storage.from('publico').uploadBinary(
           caminho,
           Uint8List.fromList(bytes),
-          fileOptions: FileOptions(contentType: tipo, upsert: true),
+          // nome novo a cada envio: nunca sobrescreve um arquivo que já existe
+          fileOptions: FileOptions(contentType: tipo, upsert: false),
         );
     return (c.storage.from('publico').getPublicUrl(caminho), caminho);
   }
@@ -68,7 +77,9 @@ class Db {
     if (caminho == null || caminho.isEmpty) return;
     try {
       await c.storage.from('publico').remove([caminho]);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('apagarArquivo: $e'); // arquivo antigo que sobrou não atrapalha o site
+    }
   }
 
   // ---------------- agenda ----------------

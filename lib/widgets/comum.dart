@@ -1,4 +1,9 @@
+import 'dart:async' show TimeoutException;
+
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthException, PostgrestException, StorageException;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../theme.dart';
@@ -27,7 +32,8 @@ class ErroView extends StatelessWidget {
           const Text('Não foi possível carregar.',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
-          Text(mensagem,
+          // nunca mostra detalhes técnicos do erro (o detalhe vai só para o console de depuração)
+          Text(mensagemAmigavel(mensagem, padrao: 'Verifique a internet e tente de novo.', registrar: false),
               textAlign: TextAlign.center,
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
@@ -100,12 +106,117 @@ Future<bool> confirmar(BuildContext context, String pergunta, {String sim = 'Apa
   return r == true;
 }
 
+/// Abre um link só se for seguro: https (inclui wa.me), tel: ou mailto:.
+/// Links http:// são trocados por https://. javascript:, data:, file: e outros são recusados.
 Future<void> abrirLink(BuildContext context, String url) async {
-  var u = url.trim();
-  if (u.isEmpty) return;
-  if (!u.contains(':')) u = 'https://$u';
-  final ok = await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+  final uri = linkSeguro(url);
+  if (uri == null) {
+    if (context.mounted) mostrarMsg(context, 'Este link não pode ser aberto (endereço inválido ou não permitido).');
+    return;
+  }
+  var ok = false;
+  try {
+    ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (e) {
+    debugPrint('abrirLink: $e');
+  }
   if (!ok && context.mounted) mostrarMsg(context, 'Não foi possível abrir o link.');
+}
+
+/// Valida e normaliza um link. Retorna null se não for permitido.
+Uri? linkSeguro(String url) {
+  var u = url.trim();
+  if (u.isEmpty || u.length > 2000) return null;
+  if (u.toLowerCase().startsWith('http://')) u = 'https://${u.substring(7)}';
+  if (!u.contains(':')) u = 'https://$u';
+  final uri = Uri.tryParse(u);
+  if (uri == null) return null;
+  switch (uri.scheme.toLowerCase()) {
+    case 'https':
+      if (uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+      return uri;
+    case 'tel':
+      return RegExp(r'^\+?[0-9]{3,20}$').hasMatch(uri.path) ? uri : null;
+    case 'mailto':
+      return RegExp(r'^[^@\s/]+@[^@\s/]+\.[^@\s/]+$').hasMatch(uri.path) ? uri : null;
+    default:
+      return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Mensagens de erro amigáveis (sem detalhes técnicos na tela)
+// ---------------------------------------------------------------------------
+final _tecnico = RegExp(
+    r'(exception|permission denied|violates|relation |function |column |syntax|does not exist|null value|'
+    r'duplicate key|invalid input|jwt|pgrst|operator |postgres|sql|stack|socket|xmlhttprequest|'
+    r'failed host lookup|clientexception|status ?code|\bcode:|'
+    r'\b(the|is|not|invalid|failed|error|unable|must|cannot|already|missing|expired|request|found)\b)',
+    caseSensitive: false);
+
+/// Traduz um erro (do banco, do login, do armazenamento ou da internet) para uma frase simples
+/// em português. Mensagens que o próprio banco já escreve em português são mostradas como estão.
+/// O detalhe técnico só aparece no console de depuração (debugPrint).
+String mensagemAmigavel(Object? erro,
+    {String padrao = 'Não foi possível concluir. Tente de novo.', bool registrar = true}) {
+  if (registrar) debugPrint('Erro: $erro');
+  if (erro == null) return padrao;
+
+  var msg = '';
+  var codigo = '';
+  if (erro is PostgrestException) {
+    msg = erro.message;
+    codigo = erro.code ?? '';
+  } else if (erro is AuthException) {
+    msg = erro.message;
+    codigo = erro.statusCode ?? '';
+  } else if (erro is StorageException) {
+    msg = erro.message;
+    codigo = erro.statusCode ?? '';
+  } else if (erro is TimeoutException) {
+    return 'A conexão demorou demais. Verifique a internet e tente de novo.';
+  } else {
+    msg = erro.toString();
+    // "PostgrestException(message: ..., code: ..., ...)" virou texto: recupera mensagem e código
+    final m = RegExp(r'message: (.*?), code: ([^,)]*)').firstMatch(msg);
+    if (m != null) {
+      msg = m.group(1) ?? '';
+      codigo = (m.group(2) ?? '').trim();
+    }
+  }
+  final baixo = msg.toLowerCase();
+  final cod = codigo.toUpperCase();
+
+  if (baixo.contains('jwt') || cod == 'PGRST301' || cod == '401' || baixo.contains('session')) {
+    return 'Sua sessão expirou. Entre de novo na área da liderança.';
+  }
+  if (baixo.contains('failed host lookup') || baixo.contains('xmlhttprequest') ||
+      baixo.contains('clientexception') || baixo.contains('socket') || baixo.contains('network') ||
+      baixo.contains('connection')) {
+    return 'Sem conexão com o servidor. Verifique a internet e tente de novo.';
+  }
+  if (cod == '429' || baixo.contains('rate limit') || baixo.contains('too many')) {
+    return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+  }
+  // Mensagem escrita em português pelo próprio banco (raise exception nas funções/gatilhos)
+  if (msg.isNotEmpty && !_tecnico.hasMatch(msg) && msg.length <= 300) {
+    return msg[0].toUpperCase() + msg.substring(1);
+  }
+  if (baixo.contains('permission denied') || baixo.contains('row-level security') || cod == '42501' ||
+      cod == '403') {
+    return 'Você não tem permissão para fazer isso.';
+  }
+  if (baixo.contains('duplicate key') || cod == '23505') return 'Este item já existe.';
+  if (baixo.contains('foreign key') || cod == '23503') {
+    return 'Este item está ligado a outros dados e não pode ser alterado assim.';
+  }
+  if (baixo.contains('check constraint') || baixo.contains('too long') || cod == '23514' || cod == '22001') {
+    return 'Algum campo está com um valor inválido ou longo demais.';
+  }
+  if (cod == '413' || baixo.contains('payload too large') || baixo.contains('exceeded the maximum')) {
+    return 'O arquivo é grande demais.';
+  }
+  return padrao;
 }
 
 String linkWhatsapp(String numero, {String? texto}) {

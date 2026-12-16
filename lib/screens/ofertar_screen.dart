@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../config.dart';
 import '../services/ao_vivo.dart';
 import '../services/db.dart';
 import '../theme.dart';
@@ -53,7 +54,7 @@ class _OfertarScreenState extends State<OfertarScreen> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done && !snap.hasData) return const Carregando();
           if (snap.hasError) {
-            return ErroView(mensagem: '${snap.error}', onTentar: () => setState(() => _futuro = Db.config()));
+            return ErroView(mensagem: mensagemAmigavel(snap.error), onTentar: () => setState(() => _futuro = Db.config()));
           }
           final c = snap.data ?? const <String, dynamic>{};
           String v(String k) => (c[k] ?? '').toString().trim();
@@ -61,7 +62,9 @@ class _OfertarScreenState extends State<OfertarScreen> {
           final titular = v('pix_favorecido');
           final banco = v('pix_banco');
           final cidade = v('pix_cidade');
-          final qrUrl = v('pix_qr_url');
+          // Só mostra imagem de QR Code enviada pelo app (Storage do próprio projeto, pasta pix/).
+          // Qualquer outro endereço é ignorado e o QR Code é gerado a partir da chave.
+          final qrUrl = qrDoProjeto(v('pix_qr_url')) ? v('pix_qr_url') : '';
           final mensagem = v('pix_mensagem').isEmpty ? _orientacaoPadrao : v('pix_mensagem');
 
           if (chave.isEmpty && qrUrl.isEmpty) {
@@ -177,6 +180,13 @@ class _OfertarScreenState extends State<OfertarScreen> {
       ),
     );
   }
+}
+
+/// A imagem do QR Code é do Storage do próprio projeto (pasta pix/, enviada pelo app)?
+bool qrDoProjeto(String url) {
+  final base = '${Config.supabaseUrl}/storage/v1/object/public/publico/pix/';
+  if (!url.startsWith(base)) return false;
+  return RegExp(r'^[0-9]+\.(png|jpg|jpeg|webp)$').hasMatch(url.substring(base.length));
 }
 
 // ---------------------------------------------------------------------------

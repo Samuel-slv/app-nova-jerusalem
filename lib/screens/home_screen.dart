@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import '../recursos.dart';
 import '../services/auth.dart';
 import '../services/pwa.dart';
 import '../theme.dart';
@@ -116,7 +117,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _Item('Agenda do Campo', Icons.calendar_month_outlined, () => _abrir(const AgendaScreen())),
       _Item('Pedidos de Oração', Icons.front_hand_outlined, () => _abrir(const OracaoScreen())),
       _Item('Bíblia', Icons.menu_book_outlined, () => _abrir(const BibliaScreen())),
-      _Item('Ofertar', Icons.volunteer_activism_outlined, () => _abrir(const OfertarScreen())),
+      if (pixAtivo) // PIX desligado por enquanto (lib/recursos.dart)
+        _Item('Ofertar', Icons.volunteer_activism_outlined, () => _abrir(const OfertarScreen())),
       _Item('Ministérios', Icons.groups_outlined, () => _abrir(const MinisteriosScreen())),
       _Item('Fale Conosco', Icons.mail_outline, () => _abrir(const ContatoScreen())),
       if (kIsWeb && !(pwaInfo()?.instalado ?? true))

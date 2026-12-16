@@ -41,14 +41,10 @@ class RecorrenciaDb {
 
   /// "Excluir esta e as próximas": apaga as datas a partir de [data] (inclusive as editadas)
   /// e encerra a regra no dia anterior. Datas passadas (histórico) ficam.
+  /// Feito pelo banco (função encerrar_recorrencia_a_partir): por segurança o banco não aceita
+  /// apagar vários eventos de uma vez direto pela tabela, e a ação fica no registro de atividades.
   static Future<void> encerrarAPartirDe(Recorrencia r, DateTime data) async {
-    await c.from('eventos').delete().eq('recorrencia_id', r.id!).gte('data', dataIso(data));
-    final vespera = DateTime(data.year, data.month, data.day - 1);
-    if (vespera.isBefore(r.dataInicio)) {
-      await excluir(r.id!); // nenhuma data antes desta: a regra inteira sai (histórico fica)
-    } else {
-      await c.from('programacoes_recorrentes').update({'data_fim': dataIso(vespera)}).eq('id', r.id!);
-    }
+    await c.rpc('encerrar_recorrencia_a_partir', params: {'p_regra': r.id!, 'p_data': dataIso(data)});
   }
 
   /// Grava várias regras de uma vez (ex.: alternância Senhoras / Senhores).

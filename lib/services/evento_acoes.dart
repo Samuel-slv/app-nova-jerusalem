@@ -19,7 +19,7 @@ Future<bool> apagarEvento(BuildContext context, Evento e) async {
       await Db.apagar('eventos', e.id);
       return true;
     } catch (err) {
-      if (context.mounted) mostrarMsg(context, 'Erro ao apagar: $err');
+      if (context.mounted) mostrarMsg(context, 'Não foi possível apagar. ${mensagemAmigavel(err, padrao: 'Tente de novo.')}');
       return false;
     }
   }
@@ -64,7 +64,7 @@ Future<bool> apagarEvento(BuildContext context, Evento e) async {
     }
     return true;
   } catch (err) {
-    if (context.mounted) mostrarMsg(context, 'Erro ao apagar: $err');
+    if (context.mounted) mostrarMsg(context, 'Não foi possível apagar. ${mensagemAmigavel(err, padrao: 'Tente de novo.')}');
     return false;
   }
 }
