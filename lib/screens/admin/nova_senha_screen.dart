@@ -4,6 +4,8 @@ import '../../services/auth.dart';
 import '../../theme.dart';
 import '../../widgets/comum.dart';
 import 'admin_screen.dart';
+import 'login_screen.dart';
+import 'mfa_screen.dart';
 
 /// Aberta pelo link "Redefinir senha" que chega por e-mail.
 /// A pessoa já volta logada pelo link (válido por pouco tempo) e só cria a senha nova aqui.
@@ -30,8 +32,9 @@ class _NovaSenhaScreenState extends State<NovaSenhaScreen> {
   }
 
   Future<void> _salvar() async {
-    if (_senha.text.length < 8) {
-      setState(() => _erro = 'A senha precisa ter pelo menos 8 caracteres.');
+    final regra = Auth.validarSenhaNova(_senha.text);
+    if (regra != null) {
+      setState(() => _erro = regra);
       return;
     }
     if (_senha.text != _senha2.text) {
@@ -42,6 +45,20 @@ class _NovaSenhaScreenState extends State<NovaSenhaScreen> {
       _carregando = true;
       _erro = null;
     });
+    // Com o autenticador cadastrado, o Supabase só troca a senha depois do código
+    if (await Auth.precisaCodigoParaTrocarSenha()) {
+      if (!mounted) return;
+      final ok = await Navigator.push<bool>(
+          context, MaterialPageRoute(builder: (_) => const MfaScreen(modo: ModoMfa.verificar)));
+      if (!mounted) return;
+      if (ok != true) {
+        setState(() {
+          _carregando = false;
+          _erro = 'Para trocar a senha, confirme o código do app autenticador.';
+        });
+        return;
+      }
+    }
     final erro = await Auth.salvarNovaSenha(_senha.text);
     if (!mounted) return;
     if (erro != null) {
@@ -51,12 +68,17 @@ class _NovaSenhaScreenState extends State<NovaSenhaScreen> {
       });
       return;
     }
-    mostrarMsg(context, 'Senha nova salva.');
-    if (Auth.isAdmin.value) {
+    mostrarMsg(context, 'Senha nova salva. Por segurança, os outros aparelhos conectados foram desconectados.');
+    final passo = await Auth.proximoPasso();
+    if (!mounted) return;
+    if (passo == PassoAcesso.painel) {
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const AdminScreen()));
-    } else {
+    } else if (passo == PassoAcesso.semAcesso || passo == PassoAcesso.erro) {
       await Auth.sair();
       if (mounted) Navigator.pop(context);
+    } else {
+      // falta o código / o cadastro do autenticador: a tela de entrada continua daqui
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
     }
   }
 
@@ -86,7 +108,7 @@ class _NovaSenhaScreenState extends State<NovaSenhaScreen> {
               textInputAction: TextInputAction.next,
               onSubmitted: (_) => _foco2.requestFocus(),
               decoration: InputDecoration(
-                labelText: 'Nova senha (mín. 8 caracteres)',
+                labelText: 'Nova senha (mín. 12, com letras e números)',
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
                   tooltip: _ver ? 'Esconder senha' : 'Mostrar senha',
