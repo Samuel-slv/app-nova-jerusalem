@@ -322,6 +322,240 @@ drop policy if exists "lideranca gerencia pedidos" on public.pedidos_oracao;
 create policy "lideranca gerencia pedidos" on public.pedidos_oracao for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
+-- =====================================================================
+--  PROGRAMAÇÕES RECORRENTES (agenda automática)
+--  A liderança cadastra regras ("toda sexta: Culto de Ensino", "1º domingo: Santa Ceia",
+--  "quartas alternadas: Senhoras / Senhores") e o sistema gera os eventos futuros sozinho.
+--  Regras de segurança dos dados:
+--   • nunca gera duplicado (índice único recorrência + data);
+--   • culto editado individualmente vira "personalizado" e a regra não o sobrescreve mais;
+--   • culto gerado apagado ou mudado de dia não volta a ser gerado naquela data (exceção);
+--   • alterar a regra atualiza só eventos FUTUROS não personalizados;
+--   • desativar/excluir a regra remove só eventos FUTUROS não personalizados;
+--     eventos passados (histórico) e personalizados nunca são apagados.
+--  Datas no fuso da igreja: America/Sao_Paulo.
+-- =====================================================================
+create table if not exists public.programacoes_recorrentes (
+  id                bigint generated always as identity primary key,
+  titulo            text not null check (char_length(titulo) between 2 and 120),
+  categoria_id      bigint references public.categorias(id) on delete set null,
+  eh_culto          boolean not null default true,
+  hora_inicio       text,
+  hora_fim          text,
+  local             text,
+  descricao         text,
+  frequencia        text not null default 'semanal' check (frequencia in ('semanal', 'mensal')),
+  dia_semana        int  not null check (dia_semana between 0 and 6),           -- 0 = domingo
+  intervalo_semanas int  not null default 1 check (intervalo_semanas between 1 and 8),
+  semana_do_mes     int  check (semana_do_mes in (1, 2, 3, 4, 5, -1)),          -- -1 = última
+  data_inicio       date not null default ((now() at time zone 'America/Sao_Paulo')::date),
+  data_fim          date,
+  ativo             boolean not null default true,
+  criado_em         timestamptz not null default now(),
+  constraint recorrencia_mensal_ck check (frequencia <> 'mensal' or semana_do_mes is not null),
+  constraint recorrencia_datas_ck check (data_fim is null or data_fim >= data_inicio)
+);
+
+-- Datas de uma regra que a liderança cancelou ou mudou de dia: o gerador não recria
+create table if not exists public.recorrencia_excecoes (
+  recorrencia_id bigint not null references public.programacoes_recorrentes(id) on delete cascade,
+  data           date   not null,
+  primary key (recorrencia_id, data)
+);
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'eventos_recorrencia_fk') then
+    alter table public.eventos add constraint eventos_recorrencia_fk
+      foreign key (recorrencia_id) references public.programacoes_recorrentes(id) on delete set null;
+  end if;
+end $$;
+-- Sem duplicados: um evento por regra por dia
+create unique index if not exists eventos_recorrencia_data_uk
+  on public.eventos (recorrencia_id, data) where recorrencia_id is not null;
+
+-- A data d bate com a regra?
+create or replace function public.recorrencia_bate(
+  p_freq text, p_dia_semana int, p_intervalo int, p_semana_mes int,
+  p_inicio date, p_fim date, d date)
+returns boolean language sql immutable as $$
+  select d >= p_inicio
+     and (p_fim is null or d <= p_fim)
+     and extract(dow from d)::int = p_dia_semana
+     and case
+           when p_freq = 'mensal' then
+             case when p_semana_mes = -1
+                  then extract(month from d + 7) <> extract(month from d)          -- última do mês
+                  else ((extract(day from d)::int - 1) / 7) + 1 = p_semana_mes end
+           else
+             -- semanas desde a 1ª ocorrência (1º dia_semana a partir da data de início)
+             ((d - (p_inicio + ((p_dia_semana - extract(dow from p_inicio)::int + 7) % 7))) / 7)
+               % greatest(p_intervalo, 1) = 0
+         end;
+$$;
+
+-- Gerador interno (usado pelos gatilhos, pelo agendamento diário e pela função pública)
+create or replace function public._gerar_recorrencias(p_dias int default 120, p_regra bigint default null)
+returns int language plpgsql volatile security definer set search_path = public as $$
+declare
+  v_hoje  date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_ant   text := coalesce(current_setting('app.gerando', true), '');
+  r       public.programacoes_recorrentes%rowtype;
+  d       date;
+  v_ate   date;
+  v_total int := 0;
+  v_n     int;
+begin
+  perform set_config('app.gerando', 'on', true);
+  for r in select * from public.programacoes_recorrentes
+            where ativo and (p_regra is null or id = p_regra) loop
+    d := greatest(v_hoje, r.data_inicio);
+    v_ate := least(v_hoje + greatest(p_dias, 1), coalesce(r.data_fim, v_hoje + greatest(p_dias, 1)));
+    while d <= v_ate loop
+      if public.recorrencia_bate(r.frequencia, r.dia_semana, r.intervalo_semanas, r.semana_do_mes,
+                                 r.data_inicio, r.data_fim, d)
+         and not exists (select 1 from public.recorrencia_excecoes x
+                          where x.recorrencia_id = r.id and x.data = d) then
+        insert into public.eventos (titulo, categoria_id, data, hora_inicio, hora_fim, local, descricao,
+                                    eh_culto, recorrencia_id, personalizado)
+        values (r.titulo, r.categoria_id, d, r.hora_inicio, r.hora_fim, r.local, r.descricao,
+                r.eh_culto, r.id, false)
+        on conflict (recorrencia_id, data) where recorrencia_id is not null do nothing;
+        get diagnostics v_n = row_count;
+        v_total := v_total + v_n;
+      end if;
+      d := d + 1;
+    end loop;
+  end loop;
+  perform set_config('app.gerando', v_ant, true);
+  return v_total;
+end;
+$$;
+
+-- Função pública (só liderança): "Gerar agenda agora". Retorna quantos eventos criou.
+create or replace function public.gerar_eventos_recorrentes(p_dias int default 120)
+returns int language plpgsql volatile security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'sem permissão'; end if;
+  return public._gerar_recorrencias(least(greatest(p_dias, 1), 400), null);
+end;
+$$;
+
+-- Quando a REGRA muda: aplica só no futuro e só no que não foi personalizado
+create or replace function public.recorrencia_aplicar()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+  v_ant  text := coalesce(current_setting('app.gerando', true), '');
+begin
+  perform set_config('app.gerando', 'on', true);
+  if tg_op = 'DELETE' then
+    delete from public.eventos
+     where recorrencia_id = old.id and data >= v_hoje and not personalizado;
+    perform set_config('app.gerando', v_ant, true);
+    return old;  -- passados e personalizados ficam (recorrencia_id vira null pela FK)
+  end if;
+
+  if tg_op = 'UPDATE' then
+    if not new.ativo then
+      delete from public.eventos
+       where recorrencia_id = new.id and data >= v_hoje and not personalizado;
+    else
+      -- futuros que não batem mais com a regra (ex.: mudou o dia) saem
+      delete from public.eventos e
+       where e.recorrencia_id = new.id and e.data >= v_hoje and not e.personalizado
+         and not public.recorrencia_bate(new.frequencia, new.dia_semana, new.intervalo_semanas,
+                                          new.semana_do_mes, new.data_inicio, new.data_fim, e.data);
+      -- futuros que continuam recebem os dados novos
+      update public.eventos e
+         set titulo = new.titulo, categoria_id = new.categoria_id, hora_inicio = new.hora_inicio,
+             hora_fim = new.hora_fim, local = new.local, descricao = new.descricao, eh_culto = new.eh_culto
+       where e.recorrencia_id = new.id and e.data >= v_hoje and not e.personalizado;
+    end if;
+  end if;
+
+  if new.ativo then
+    perform public._gerar_recorrencias(120, new.id);
+  end if;
+  perform set_config('app.gerando', v_ant, true);
+  return new;
+end;
+$$;
+drop trigger if exists recorrencia_aplicar_iu on public.programacoes_recorrentes;
+create trigger recorrencia_aplicar_iu after insert or update on public.programacoes_recorrentes
+  for each row execute function public.recorrencia_aplicar();
+drop trigger if exists recorrencia_aplicar_d on public.programacoes_recorrentes;
+create trigger recorrencia_aplicar_d before delete on public.programacoes_recorrentes
+  for each row execute function public.recorrencia_aplicar();
+
+-- Quando um EVENTO gerado é editado/apagado à mão
+create or replace function public.evento_recorrente_editado()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(current_setting('app.gerando', true), '') = 'on' then
+    return coalesce(new, old);
+  end if;
+  if tg_op = 'UPDATE' then
+    if old.recorrencia_id is not null and new.recorrencia_id is not distinct from old.recorrencia_id then
+      -- confirmar o culto não conta como personalização
+      if (new.titulo, new.categoria_id, new.data, new.hora_inicio, new.hora_fim, new.local, new.descricao, new.eh_culto)
+         is distinct from
+         (old.titulo, old.categoria_id, old.data, old.hora_inicio, old.hora_fim, old.local, old.descricao, old.eh_culto) then
+        new.personalizado := true;
+      end if;
+      if new.data <> old.data then
+        insert into public.recorrencia_excecoes (recorrencia_id, data)
+        values (old.recorrencia_id, old.data) on conflict do nothing;
+      end if;
+    end if;
+    return new;
+  end if;
+  -- DELETE: culto cancelado não volta a ser gerado naquela data
+  if old.recorrencia_id is not null then
+    insert into public.recorrencia_excecoes (recorrencia_id, data)
+    values (old.recorrencia_id, old.data) on conflict do nothing;
+  end if;
+  return old;
+end;
+$$;
+drop trigger if exists evento_recorrente_upd on public.eventos;
+create trigger evento_recorrente_upd before update on public.eventos
+  for each row execute function public.evento_recorrente_editado();
+drop trigger if exists evento_recorrente_del on public.eventos;
+create trigger evento_recorrente_del after delete on public.eventos
+  for each row execute function public.evento_recorrente_editado();
+
+alter table public.programacoes_recorrentes enable row level security;
+alter table public.recorrencia_excecoes     enable row level security;
+drop policy if exists "lideranca gerencia recorrencias" on public.programacoes_recorrentes;
+create policy "lideranca gerencia recorrencias" on public.programacoes_recorrentes for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "lideranca ve excecoes" on public.recorrencia_excecoes;
+create policy "lideranca ve excecoes" on public.recorrencia_excecoes for select to authenticated
+  using (public.is_admin());
+
+grant select, insert, update, delete on public.programacoes_recorrentes to authenticated;
+grant select on public.recorrencia_excecoes to authenticated;
+revoke all on public.programacoes_recorrentes, public.recorrencia_excecoes from anon;
+grant execute on function public.gerar_eventos_recorrentes(int) to authenticated;
+revoke execute on function public.gerar_eventos_recorrentes(int) from anon, public;
+revoke execute on function public._gerar_recorrencias(int, bigint) from anon, authenticated, public;
+
+-- Geração diária automática (03h15 UTC = 00h15 em Brasília), se o pg_cron estiver disponível.
+-- Sem pg_cron, a geração acontece quando a liderança abre a agenda ou as programações recorrentes.
+do $$
+begin
+  begin
+    create extension if not exists pg_cron;
+  exception when others then null;
+  end;
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'gerar_recorrencias';
+    perform cron.schedule('gerar_recorrencias', '15 3 * * *', 'select public._gerar_recorrencias(120)');
+  end if;
+exception when others then null;
+end $$;
+
 -- Atualização em tempo real no site (Supabase Realtime). Respeita as mesmas regras acima:
 -- todos recebem mudanças da agenda; só a liderança recebe mudanças dos pedidos.
 do $$
