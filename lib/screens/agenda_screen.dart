@@ -6,6 +6,7 @@ import '../services/ao_vivo.dart';
 import '../services/auth.dart';
 import '../services/db.dart';
 import '../theme.dart';
+import '../util/tempo.dart';
 import '../widgets/comum.dart';
 import '../widgets/evento_widgets.dart';
 import 'admin/categorias_admin.dart';
@@ -35,9 +36,11 @@ class _AgendaScreenState extends State<AgendaScreen> {
   List<Categoria> _cats = [];
   final Map<String, List<Evento>> _porDia = {};
   final Set<int> _ocultas = {};
-  DateTime _selecionado = soData(DateTime.now());
-  DateTime _mes = DateTime(DateTime.now().year, DateTime.now().month);
-  _Modo _modo = _Modo.mes;
+  DateTime _selecionado = hojeIgreja();
+  DateTime _mes = DateTime(hojeIgreja().year, hojeIgreja().month);
+  _Modo _modo = _Modo.mes; // computador: começa no mês
+  _Modo _modoMobile = _Modo.semana; // celular: começa na faixa da semana
+  List<Evento> _todos = [];
   bool _carregando = true;
   String? _erro;
   AoVivo? _aoVivo;
@@ -71,6 +74,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
       for (final e in evs) {
         _porDia.putIfAbsent(chaveDia(e.data), () => []).add(e);
       }
+      _todos = evs;
       if (!mounted) return;
       setState(() {
         _cats = cats;
@@ -108,7 +112,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
       });
 
   void _hoje() => setState(() {
-        _selecionado = soData(DateTime.now());
+        _selecionado = hojeIgreja();
         _mes = DateTime(_selecionado.year, _selecionado.month);
       });
 
@@ -172,13 +176,24 @@ class _AgendaScreenState extends State<AgendaScreen> {
   // ------------------------------------------------------------------ tela
   @override
   Widget build(BuildContext context) {
+    // Celular (< 680 px): experiência própria. Computador/tablet: grade do mês da referência.
+    final celular = MediaQuery.sizeOf(context).width < 680;
     return Scaffold(
       appBar: AppBar(title: Text(widget.gerenciar ? 'Agenda e eventos' : 'Agenda do Campo')),
+      floatingActionButton: celular && _podeGerenciar && !_carregando
+          ? FloatingActionButton.extended(
+              onPressed: () => _novo(),
+              icon: const Icon(Icons.add),
+              label: const Text('Novo evento'),
+            )
+          : null,
       body: _carregando
           ? const Carregando()
           : _erro != null
               ? ErroView(mensagem: _erro!, onTentar: _carregar)
-              : RefreshIndicator(
+              : celular
+                  ? RefreshIndicator(onRefresh: _carregar, child: _mobile())
+                  : RefreshIndicator(
                   onRefresh: _carregar,
                   child: LayoutBuilder(
                     builder: (context, c) => Centralizado(
@@ -322,7 +337,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
   Widget _gradeMes(bool largo) {
     final primeiro = DateTime(_mes.year, _mes.month, 1);
     final inicio = primeiro.subtract(Duration(days: primeiro.weekday % 7)); // começa no domingo
-    final hoje = soData(DateTime.now());
+    final hoje = hojeIgreja();
     const nomes = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
     final borda = BorderSide(color: Colors.black.withValues(alpha: 0.10));
 
@@ -446,7 +461,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
   // ------------------------------------------------------------------ semana
   Widget _semana() {
     final ini = _selecionado.subtract(Duration(days: _selecionado.weekday % 7));
-    final hoje = soData(DateTime.now());
+    final hoje = hojeIgreja();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (var i = 0; i < 7; i++) ..._diaDaSemana(DateTime(ini.year, ini.month, ini.day + i), hoje),
     ]);
@@ -486,8 +501,435 @@ class _AgendaScreenState extends State<AgendaScreen> {
               child: Text('Sem eventos', style: TextStyle(color: Colors.black54)),
             ),
           for (final e in evs)
-            EventoCard(evento: e, categoria: catPorId(_cats, e.categoriaId), onTap: () => _detalhes(e)),
+            EventoCard(
+              evento: e,
+              categoria: catPorId(_cats, e.categoriaId),
+              jaPassou: e.jaPassou(agoraIgreja()),
+              onTap: () => _detalhes(e),
+            ),
         ];
+  }
+
+  // ================================================================== CELULAR (mobile-first)
+  /// Tela do celular: resumo (hoje + próximos) → navegação semana/mês → filtros → cartões do dia.
+  Widget _mobile() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+      children: [
+        if (_podeGerenciar) _barraGerenciarMobile(),
+        _resumoMobile(),
+        const SizedBox(height: 14),
+        _navegacaoMobile(),
+        const SizedBox(height: 8),
+        if (_modoMobile == _Modo.semana) _faixaSemana() else _miniMes(),
+        const SizedBox(height: 10),
+        _filtrosLinha(),
+        ..._listaDoDiaMobile(),
+      ],
+    );
+  }
+
+  Widget _barraGerenciarMobile() => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () async {
+                await Navigator.push(context, MaterialPageRoute(builder: (_) => const CategoriasAdmin()));
+                _carregar(silencioso: true);
+              },
+              icon: const Icon(Icons.palette_outlined),
+              label: const Text('Tipos e cores'),
+            ),
+          ),
+        ]),
+      );
+
+  /// "Hoje" e "Próximos": responde rápido o que acontece hoje e o que vem a seguir.
+  Widget _resumoMobile() {
+    final agora = agoraIgreja();
+    final hoje = hojeIgreja();
+    final deHoje = _doDia(hoje);
+    final proximos = _todos
+        .where((e) => _visivel(e) && !e.jaPassou(agora) && !mesmoDia(e.data, hoje))
+        .take(4)
+        .toList();
+
+    Widget linha(Evento e, {bool mostrarDia = false}) {
+      final cor = catPorId(_cats, e.categoriaId)?.color ?? Colors.grey;
+      final passou = e.jaPassou(agora);
+      final quando = mostrarDia
+          ? '${DateFormat("EEE, d/MM", 'pt_BR').format(e.data).replaceAll('.', '')} · ${e.horario}'
+          : e.horario;
+      return InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => _detalhes(e),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+            child: Row(children: [
+              Container(width: 5, height: 36, decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(3))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(e.titulo,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: passou ? Colors.black45 : Colors.black87,
+                        decoration: passou ? TextDecoration.lineThrough : null,
+                      )),
+                  Text(passou ? '$quando · já aconteceu' : quando,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, color: Colors.black54)),
+                ]),
+              ),
+              const Icon(Icons.chevron_right, color: Colors.black26),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 10, offset: const Offset(0, 2))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _tituloResumo(Icons.today, 'Hoje · ${DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(hoje)}'),
+        if (deHoje.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
+            child: Text('Nenhuma programação hoje.', style: TextStyle(color: Colors.black54)),
+          )
+        else
+          for (final e in deHoje) linha(e),
+        const Divider(height: 18),
+        _tituloResumo(Icons.upcoming_outlined, 'Próximos'),
+        if (proximos.isEmpty)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
+            child: Text('Nenhum outro evento marcado por enquanto.', style: TextStyle(color: Colors.black54)),
+          )
+        else
+          for (final e in proximos) linha(e, mostrarDia: true),
+      ]),
+    );
+  }
+
+  Widget _tituloResumo(IconData i, String t) => Semantics(
+        header: true,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Row(children: [
+            Icon(i, size: 18, color: Cores.azul),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(t,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: Cores.azul, fontSize: 14)),
+            ),
+          ]),
+        ),
+      );
+
+  void _moverMobile(int dir) => setState(() {
+        if (_modoMobile == _Modo.semana) {
+          _selecionado = DateTime(_selecionado.year, _selecionado.month, _selecionado.day + 7 * dir);
+          _mes = DateTime(_selecionado.year, _selecionado.month);
+        } else {
+          _mes = DateTime(_mes.year, _mes.month + dir);
+          // mantém o dia escolhido dentro do mês exibido
+          final ultimo = DateTime(_mes.year, _mes.month + 1, 0).day;
+          _selecionado = DateTime(_mes.year, _mes.month, _selecionado.day > ultimo ? ultimo : _selecionado.day);
+        }
+      });
+
+  /// ◀  título  ▶   [Hoje] [Semana/Mês]
+  Widget _navegacaoMobile() {
+    final titulo = _modoMobile == _Modo.semana
+        ? () {
+            final ini = inicioSemana(_selecionado);
+            final fim = fimSemana(_selecionado);
+            final f = DateFormat("d MMM", 'pt_BR');
+            return '${f.format(ini)} – ${f.format(fim)}'.replaceAll('.', '');
+          }()
+        : DateFormat("MMMM 'de' y", 'pt_BR').format(_mes);
+    return Row(children: [
+      IconButton(
+        tooltip: _modoMobile == _Modo.semana ? 'Semana anterior' : 'Mês anterior',
+        iconSize: 28,
+        onPressed: () => _moverMobile(-1),
+        icon: const Icon(Icons.chevron_left, color: Cores.azul),
+      ),
+      Expanded(
+        child: Text(
+          titulo,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Cores.azul),
+        ),
+      ),
+      IconButton(
+        tooltip: _modoMobile == _Modo.semana ? 'Próxima semana' : 'Próximo mês',
+        iconSize: 28,
+        onPressed: () => _moverMobile(1),
+        icon: const Icon(Icons.chevron_right, color: Cores.azul),
+      ),
+      TextButton(
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        onPressed: _hoje,
+        child: const Text('Hoje'),
+      ),
+      IconButton(
+        tooltip: _modoMobile == _Modo.semana ? 'Ver o mês' : 'Ver a semana',
+        onPressed: () => setState(() {
+          _modoMobile = _modoMobile == _Modo.semana ? _Modo.mes : _Modo.semana;
+          _mes = DateTime(_selecionado.year, _selecionado.month);
+        }),
+        icon: Icon(_modoMobile == _Modo.semana ? Icons.calendar_month : Icons.view_week_outlined, color: Cores.azul),
+      ),
+    ]);
+  }
+
+  /// Pontinhos coloridos dos tipos de evento de um dia (máx. 3)
+  Widget _pontos(List<Evento> evs, {Color? sobre}) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final e in evs.take(3))
+            Container(
+              width: 6,
+              height: 6,
+              margin: const EdgeInsets.symmetric(horizontal: 1.5),
+              decoration: BoxDecoration(
+                color: catPorId(_cats, e.categoriaId)?.color ?? Colors.grey,
+                shape: BoxShape.circle,
+                border: sobre != null ? Border.all(color: Colors.white, width: 1) : null,
+              ),
+            ),
+        ],
+      );
+
+  /// Faixa da semana: 7 dias (dom–sáb). Arrastar para o lado troca de semana.
+  Widget _faixaSemana() {
+    final ini = inicioSemana(_selecionado);
+    final hoje = hojeIgreja();
+    const nomes = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
+    return GestureDetector(
+      onHorizontalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (v < -200) _moverMobile(1);
+        if (v > 200) _moverMobile(-1);
+      },
+      child: Row(children: [
+        for (var i = 0; i < 7; i++)
+          Expanded(
+            child: () {
+              final dia = DateTime(ini.year, ini.month, ini.day + i);
+              final evs = _doDia(dia);
+              final sel = mesmoDia(dia, _selecionado);
+              final ehHoje = mesmoDia(dia, hoje);
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Semantics(
+                  button: true,
+                  selected: sel,
+                  label: '${DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(dia)}, '
+                      '${evs.isEmpty ? 'sem eventos' : '${evs.length} evento(s)'}',
+                  child: Material(
+                    color: sel ? Cores.azul : Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _escolherDia(dia),
+                      child: Container(
+                        height: 72,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: ehHoje && !sel ? Cores.dourado : Colors.black12,
+                            width: ehHoje && !sel ? 2 : 1,
+                          ),
+                        ),
+                        child: ExcludeSemantics(
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Text(nomes[i],
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: sel ? Colors.white70 : Colors.black54)),
+                            const SizedBox(height: 2),
+                            Text('${dia.day}',
+                                style: TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w800,
+                                    color: sel ? Colors.white : Colors.black87)),
+                            const SizedBox(height: 4),
+                            SizedBox(height: 8, child: _pontos(evs, sobre: sel ? Colors.white : null)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }(),
+          ),
+      ]),
+    );
+  }
+
+  /// Mês compacto: só números e pontinhos (sem textos espremidos).
+  Widget _miniMes() {
+    final primeiro = DateTime(_mes.year, _mes.month, 1);
+    final inicio = DateTime(primeiro.year, primeiro.month, primeiro.day - (primeiro.weekday % 7));
+    final hoje = hojeIgreja();
+    const nomes = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+    final ultimoDia = DateTime(_mes.year, _mes.month + 1, 0);
+    final semanas = ((ultimoDia.difference(inicio).inDays) ~/ 7) + 1;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 8, 6, 6),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+      child: Column(children: [
+        Row(children: [
+          for (final n in nomes)
+            Expanded(
+              child: Text(n,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Cores.azul)),
+            ),
+        ]),
+        const SizedBox(height: 4),
+        for (var w = 0; w < semanas; w++)
+          Row(children: [
+            for (var d = 0; d < 7; d++)
+              Expanded(
+                child: () {
+                  final dia = DateTime(inicio.year, inicio.month, inicio.day + w * 7 + d);
+                  final doMes = dia.month == _mes.month;
+                  final evs = doMes ? _doDia(dia) : const <Evento>[];
+                  final sel = mesmoDia(dia, _selecionado);
+                  final ehHoje = mesmoDia(dia, hoje);
+                  return Semantics(
+                    button: doMes,
+                    selected: sel,
+                    label: doMes
+                        ? '${DateFormat("d 'de' MMMM", 'pt_BR').format(dia)}, '
+                            '${evs.isEmpty ? 'sem eventos' : '${evs.length} evento(s)'}'
+                        : null,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: doMes ? () => _escolherDia(dia) : null,
+                      child: SizedBox(
+                        height: 48,
+                        child: ExcludeSemantics(
+                          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                            Container(
+                              width: 30,
+                              height: 30,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: sel ? Cores.azul : null,
+                                shape: BoxShape.circle,
+                                border: ehHoje && !sel ? Border.all(color: Cores.dourado, width: 2) : null,
+                              ),
+                              child: Text(doMes ? '${dia.day}' : '',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: sel || ehHoje ? FontWeight.w800 : FontWeight.w500,
+                                    color: sel ? Colors.white : Colors.black87,
+                                  )),
+                            ),
+                            const SizedBox(height: 2),
+                            SizedBox(height: 6, child: _pontos(evs)),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  );
+                }(),
+              ),
+          ]),
+      ]),
+    );
+  }
+
+  /// Filtros por tipo numa só linha rolável (não quebra em várias linhas no celular).
+  Widget _filtrosLinha() {
+    if (_cats.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 48,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final c in _cats)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: FilterChip(
+                selected: !_ocultas.contains(c.id),
+                showCheckmark: false,
+                selectedColor: c.color.withValues(alpha: 0.15),
+                avatar: CircleAvatar(backgroundColor: c.color, radius: 7),
+                label: Text(c.nome, style: const TextStyle(fontSize: 13)),
+                tooltip: 'Mostrar ou esconder ${c.nome}',
+                onSelected: (v) => setState(() {
+                  if (v) {
+                    _ocultas.remove(c.id);
+                  } else {
+                    _ocultas.add(c.id);
+                  }
+                }),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Cartões do dia escolhido
+  List<Widget> _listaDoDiaMobile() {
+    final evs = _doDia(_selecionado);
+    final agora = agoraIgreja();
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+        child: Row(children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(_selecionado),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Cores.azul),
+              ),
+            ),
+          ),
+          if (_podeGerenciar)
+            IconButton(
+              tooltip: 'Novo evento neste dia',
+              onPressed: () => _novo(_selecionado),
+              icon: const Icon(Icons.add_circle_outline, color: Cores.azul),
+            ),
+        ]),
+      ),
+      if (evs.isEmpty) const Vazio(texto: 'Nenhum evento marcado neste dia.', icone: Icons.event_busy),
+      for (final e in evs)
+        EventoCard(
+          evento: e,
+          categoria: catPorId(_cats, e.categoriaId),
+          jaPassou: e.jaPassou(agora),
+          onTap: () => _detalhes(e),
+        ),
+    ];
   }
 
   // ------------------------------------------------------------------ legenda + lista do dia
@@ -539,7 +981,12 @@ class _AgendaScreenState extends State<AgendaScreen> {
       ),
       if (evs.isEmpty) const Vazio(texto: 'Nenhum evento marcado neste dia.', icone: Icons.event_busy),
       for (final e in evs)
-        EventoCard(evento: e, categoria: catPorId(_cats, e.categoriaId), onTap: () => _detalhes(e)),
+        EventoCard(
+              evento: e,
+              categoria: catPorId(_cats, e.categoriaId),
+              jaPassou: e.jaPassou(agoraIgreja()),
+              onTap: () => _detalhes(e),
+            ),
     ];
   }
 }
