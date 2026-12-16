@@ -5,6 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Só entra quem tem o e-mail na tabela "admins" (lista de acesso).
 class Auth {
   static final isAdmin = ValueNotifier<bool>(false);
+
+  /// Administrador principal: o único que gerencia a Lista de acesso
+  static final isPrincipal = ValueNotifier<bool>(false);
   static SupabaseClient get _c => Supabase.instance.client;
 
   static String? get emailAtual => _c.auth.currentUser?.email;
@@ -13,13 +16,17 @@ class Auth {
   static Future<void> verificar() async {
     if (_c.auth.currentUser == null) {
       isAdmin.value = false;
+      isPrincipal.value = false;
       return;
     }
     try {
       final r = await _c.rpc('is_admin').timeout(const Duration(seconds: 8));
       isAdmin.value = r == true;
+      final p = isAdmin.value ? await _c.rpc('is_principal').timeout(const Duration(seconds: 8)) : false;
+      isPrincipal.value = p == true;
     } catch (_) {
       isAdmin.value = false;
+      isPrincipal.value = false;
     }
   }
 
@@ -103,6 +110,10 @@ class Auth {
       await _c.rpc('excluir_minha_conta');
     } catch (e) {
       final m = '$e';
+      if (m.contains('último administrador principal')) {
+        return 'Você é o único administrador principal. Torne outra pessoa principal (Lista de acesso) '
+            'antes de excluir a sua conta.';
+      }
       if (m.contains('último administrador')) {
         return 'Você é o único administrador ativo. Dê acesso a outra pessoa antes de excluir a sua conta.';
       }
@@ -117,5 +128,6 @@ class Auth {
       await _c.auth.signOut();
     } catch (_) {}
     isAdmin.value = false;
+    isPrincipal.value = false;
   }
 }

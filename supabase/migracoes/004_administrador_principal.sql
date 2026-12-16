@@ -1,0 +1,3 @@
+-- 004 · 16/12/2026 · Administrador principal
+-- Só o administrador principal gerencia a Lista de acesso (convidar, remover, nomear outro principal).
+-- O primeiro administrador ativado vira o principal. Aplicado rodando o banco.sql completo (seguro repetir).

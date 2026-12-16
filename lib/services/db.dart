@@ -177,6 +177,11 @@ class Db {
     await c.rpc('excluir_minha_conta');
   }
 
+  /// Só o administrador principal: nomeia ou tira outro principal
+  static Future<void> definirPrincipal(String email, bool principal) async {
+    await c.rpc('definir_principal', params: {'p_email': email, 'p_principal': principal});
+  }
+
   static Future<void> removerDaEquipe(String email) async {
     await c.from('admins').delete().eq('email', email);
   }

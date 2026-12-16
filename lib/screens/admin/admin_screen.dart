@@ -88,8 +88,15 @@ class AdminScreen extends StatelessWidget {
             item(Icons.info_outline, 'Dados da igreja', 'Endereço, contatos, redes sociais, dados legais e mural',
                 () => abrir(const ConfigAdmin())),
             const Secao('Acesso'),
-            item(Icons.verified_user_outlined, 'Lista de acesso', 'Quem pode entrar nesta área',
-                () => abrir(const EquipeAdmin()), cor: const Color(0xFF8A6A00)),
+            // Só o administrador principal vê e gerencia a Lista de acesso (o banco também bloqueia)
+            ValueListenableBuilder<bool>(
+              valueListenable: Auth.isPrincipal,
+              builder: (_, principal, __) => principal
+                  ? item(Icons.verified_user_outlined, 'Lista de acesso',
+                      'Quem pode entrar nesta área (só o administrador principal)',
+                      () => abrir(const EquipeAdmin()), cor: const Color(0xFF8A6A00))
+                  : const SizedBox.shrink(),
+            ),
             item(Icons.privacy_tip_outlined, 'Privacidade e termos', 'O que o site informa às pessoas (LGPD)',
                 () => Navigator.pushNamed(context, '/privacidade'), cor: Colors.black54),
             const SizedBox(height: 16),

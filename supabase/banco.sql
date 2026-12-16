@@ -16,6 +16,12 @@ alter table public.admins add column if not exists ativado        boolean not nu
 alter table public.admins add column if not exists convite_hash   text;
 alter table public.admins add column if not exists convite_expira timestamptz;
 alter table public.admins add column if not exists tentativas     int not null default 0;
+-- Administrador principal: só ele gerencia a Lista de acesso (convidar, remover, nomear outro principal)
+alter table public.admins add column if not exists principal      boolean not null default false;
+-- Na primeira vez: quem já administra (o primeiro ativado) vira o principal
+update public.admins set principal = true
+ where email = (select email from public.admins where ativado order by criado_em limit 1)
+   and not exists (select 1 from public.admins where principal);
 
 -- Quem está logado está na lista de acesso E já ativou com o código?
 create or replace function public.is_admin()
@@ -27,17 +33,27 @@ returns boolean language sql stable security definer set search_path = public as
   );
 $$;
 
+-- Quem está logado é administrador principal (ativado)?
+create or replace function public.is_principal()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.admins
+    where lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      and ativado and principal
+  );
+$$;
+
 -- Versão antiga (revelava quem está na lista): removida
 drop function if exists public.email_autorizado(text);
 
--- Liderança gera (ou renova) o código de convite de alguém. Validade: 7 dias.
+-- O administrador principal gera (ou renova) o código de convite de alguém. Validade: 7 dias.
 create or replace function public.gerar_convite(p_email text, p_nome text default null)
 returns text language plpgsql volatile security definer set search_path = public as $$
 declare
   v_email  text := lower(trim(p_email));
   v_codigo text := upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8));
 begin
-  if not public.is_admin() then raise exception 'sem permissão'; end if;
+  if not public.is_principal() then raise exception 'só o administrador principal pode dar acesso'; end if;
   if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'e-mail inválido'; end if;
   if exists (select 1 from public.admins where email = v_email and ativado) then
     raise exception 'esta pessoa já tem acesso ativo';
@@ -80,34 +96,60 @@ $$;
 -- Lista de acesso para a tela da liderança
 drop function if exists public.equipe_lista();
 create or replace function public.equipe_lista()
-returns table (email text, nome text, ativado boolean, tem_conta boolean, convite_expira timestamptz)
+returns table (email text, nome text, ativado boolean, tem_conta boolean, convite_expira timestamptz,
+               principal boolean)
 language plpgsql stable security definer set search_path = public as $$
 begin
-  if not public.is_admin() then
-    raise exception 'sem permissão';
+  if not public.is_principal() then
+    raise exception 'só o administrador principal vê a lista de acesso';
   end if;
   return query
     select a.email, a.nome, a.ativado,
            exists (select 1 from auth.users u where lower(u.email) = lower(a.email)),
-           a.convite_expira
+           a.convite_expira, a.principal
     from public.admins a
-    order by a.criado_em;
+    order by a.principal desc, a.criado_em;
 end;
 $$;
 
--- Nunca deixar o app sem nenhum administrador ativo
+-- Nunca deixar o app sem administrador ativo, nem sem administrador principal
 create or replace function public.proteger_ultimo_admin()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if old.ativado and not exists (select 1 from public.admins where ativado and email <> old.email) then
-    raise exception 'não é possível remover o último administrador ativo';
+  if tg_op = 'DELETE' then
+    if old.ativado and not exists (select 1 from public.admins where ativado and email <> old.email) then
+      raise exception 'não é possível remover o último administrador ativo';
+    end if;
+    if old.ativado and old.principal
+       and not exists (select 1 from public.admins where ativado and principal and email <> old.email) then
+      raise exception 'não é possível remover o último administrador principal';
+    end if;
+    return old;
   end if;
-  return old;
+  -- UPDATE: não pode deixar de ser principal (ou desativar) o último principal
+  if old.ativado and old.principal and not (new.ativado and new.principal)
+     and not exists (select 1 from public.admins where ativado and principal and email <> old.email) then
+    raise exception 'não é possível remover o último administrador principal';
+  end if;
+  return new;
 end;
 $$;
 drop trigger if exists proteger_ultimo_admin on public.admins;
-create trigger proteger_ultimo_admin before delete on public.admins
+create trigger proteger_ultimo_admin before delete or update on public.admins
   for each row execute function public.proteger_ultimo_admin();
+
+-- O principal nomeia (ou tira) outro administrador principal. Só quem já ativou o acesso pode ser principal.
+create or replace function public.definir_principal(p_email text, p_principal boolean)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare v_email text := lower(trim(p_email));
+begin
+  if not public.is_principal() then raise exception 'só o administrador principal pode fazer isso'; end if;
+  if p_principal and not exists (select 1 from public.admins where email = v_email and ativado) then
+    raise exception 'a pessoa precisa ativar o acesso antes de virar principal';
+  end if;
+  update public.admins set principal = p_principal where email = v_email;
+end;
+$$;
 
 -- Excluir a própria conta (exigência da LGPD e da Google Play)
 create or replace function public.excluir_minha_conta()
@@ -310,9 +352,11 @@ begin
   end loop;
 end $$;
 
+-- Lista de acesso: só o administrador principal lê ou altera direto
 drop policy if exists "lideranca gerencia lista" on public.admins;
-create policy "lideranca gerencia lista" on public.admins for all to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "principal gerencia lista" on public.admins;
+create policy "principal gerencia lista" on public.admins for all to authenticated
+  using (public.is_principal()) with check (public.is_principal());
 
 drop policy if exists "qualquer um envia" on public.pedidos_oracao;
 create policy "qualquer um envia" on public.pedidos_oracao for insert to anon, authenticated
@@ -614,6 +658,9 @@ grant execute on function public.equipe_lista(), public.gerar_convite(text, text
   public.excluir_minha_conta(), public.limpar_pedidos_antigos() to authenticated;
 revoke execute on function public.gerar_convite(text, text), public.ativar_acesso(text),
   public.excluir_minha_conta(), public.limpar_pedidos_antigos(), public.equipe_lista() from anon, public;
+grant execute on function public.is_principal() to authenticated;
+grant execute on function public.definir_principal(text, boolean) to authenticated;
+revoke execute on function public.definir_principal(text, boolean) from anon, public;
 
 -- =====================================================================
 --  DADOS INICIAIS (só entram se as tabelas estiverem vazias)
@@ -640,5 +687,5 @@ where not exists (select 1 from public.categorias);
 --  no app: cadeado no topo > "Primeiro acesso" > e-mail + senha (o código pode ficar vazio).
 --  As próximas pessoas são incluídas pelo app (Lista de acesso), que gera um código de convite.
 -- =====================================================================
-insert into public.admins (email, nome, ativado) values ('SEU-EMAIL-AQUI@gmail.com', 'Pastor', true)
+insert into public.admins (email, nome, ativado, principal) values ('SEU-EMAIL-AQUI@gmail.com', 'Pastor', true, true)
 on conflict (email) do nothing;
