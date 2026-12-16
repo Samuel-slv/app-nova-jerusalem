@@ -117,10 +117,15 @@ class _EventosScreenState extends State<EventosScreen> {
     final hoje = hojeIgreja();
     final ini = inicioSemana(hoje);
     final fim = fimSemana(hoje);
-    final cultos = _eventos!
-        .where((e) => e.ehCulto && !e.data.isBefore(ini) && !e.data.isAfter(fim) && !e.jaPassou(agora))
-        .toList()
+    final daSemana =
+        _eventos!.where((e) => e.ehCulto && !e.data.isBefore(ini) && !e.data.isAfter(fim)).toList();
+    final cultos = daSemana.where((e) => !e.jaPassou(agora)).toList()
       ..sort((a, b) => a.inicio.compareTo(b.inicio));
+    // Sem nenhum culto na semana = ainda não publicada; com cultos, mas todos passados = já aconteceram
+    final textoVazio = daSemana.isEmpty
+        ? 'A programação de cultos desta semana ainda não foi publicada. Consulte também a Agenda do Campo.'
+        : 'Os cultos desta semana já aconteceram. '
+            'A programação da próxima semana aparece aqui assim que for publicada.';
     final f = DateFormat("d 'de' MMMM", 'pt_BR');
 
     return RefreshIndicator(
@@ -151,11 +156,7 @@ class _EventosScreenState extends State<EventosScreen> {
             ),
             const SizedBox(height: 14),
             if (cultos.isEmpty)
-              const Vazio(
-                texto: 'Os cultos desta semana já aconteceram. '
-                    'A programação da próxima semana aparece aqui assim que for publicada.',
-                icone: Icons.event_available,
-              )
+              Vazio(texto: textoVazio, icone: Icons.event_available)
             else
               for (final e in cultos) _CartaoEvento(evento: e, cats: _cats, mostrarDiaSemana: true, aposMudar: _carregar),
           ],
