@@ -130,10 +130,15 @@ class Evento {
     return DateTime(data.year, data.month, data.day, t?.hour ?? 0, t?.minute ?? 0);
   }
 
-  /// Quando o evento termina: hora de fim; sem fim, início + 2h; sem horário, fim do dia.
+  /// Quando o evento termina: hora de fim (se for menor que o início, é no dia seguinte);
+  /// sem fim, início + 2h; sem horário, fim do dia.
   DateTime get termino {
     final f = horaDeTexto(horaFim);
-    if (f != null) return DateTime(data.year, data.month, data.day, f.hour, f.minute);
+    if (f != null) {
+      final fim = DateTime(data.year, data.month, data.day, f.hour, f.minute);
+      // terminou depois da meia-noite (ex.: 20h às 0h, culto da virada) = dia seguinte
+      return fim.isAfter(inicio) ? fim : fim.add(const Duration(days: 1));
+    }
     if (horaInicio == null) return DateTime(data.year, data.month, data.day, 23, 59);
     return inicio.add(const Duration(hours: 2));
   }
