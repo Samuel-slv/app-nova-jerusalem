@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../recursos.dart';
 import '../../services/auth.dart';
 import '../../theme.dart';
 import '../../widgets/comum.dart';
 import '../agenda_screen.dart';
 import '../horarios_screen.dart';
 import '../ministerios_screen.dart';
+import 'atividades_admin.dart';
 import 'categorias_admin.dart';
 import 'config_admin.dart';
 import 'cultos_semana_admin.dart';
@@ -16,8 +18,56 @@ import 'recorrencias_admin.dart';
 
 /// Área da Liderança: o centro de gerenciamento do site.
 /// Tudo o que é cadastrado aqui aparece sozinho na parte pública (membros só consultam).
-class AdminScreen extends StatelessWidget {
+class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});
+  @override
+  State<AdminScreen> createState() => _AdminScreenState();
+}
+
+class _AdminScreenState extends State<AdminScreen> {
+  int _alertas = 0; // alertas não lidos (só o administrador principal vê)
+  int _alertasPix = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Auth.isPrincipal.addListener(_contarAlertas);
+    _contarAlertas();
+  }
+
+  @override
+  void dispose() {
+    Auth.isPrincipal.removeListener(_contarAlertas);
+    super.dispose();
+  }
+
+  Future<void> _contarAlertas() async {
+    if (!Auth.isPrincipal.value) {
+      if (mounted) {
+        setState(() {
+          _alertas = 0;
+          _alertasPix = 0;
+        });
+      }
+      return;
+    }
+    try {
+      final (total, pix) = await AtividadesDb.contarNaoLidos();
+      if (mounted) {
+        setState(() {
+          _alertas = total;
+          _alertasPix = pix;
+        });
+      }
+    } catch (e) {
+      debugPrint('contarAlertas: $e');
+    }
+  }
+
+  Future<void> _abrirAtividades() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const AtividadesAdmin()));
+    _contarAlertas();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +115,26 @@ class AdminScreen extends StatelessWidget {
                 ),
               ]),
             ),
+            // Alerta de PIX não lido: aviso em destaque para o administrador principal
+            if (_alertasPix > 0)
+              Container(
+                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFDECEA),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFC62828)),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.warning_amber_rounded, color: Color(0xFFC62828)),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text('Atenção: houve alteração (ou tentativa de alteração) nos dados do PIX. Confira.',
+                        style: TextStyle(color: Color(0xFF8B1A1A), fontWeight: FontWeight.w600)),
+                  ),
+                  TextButton(onPressed: _abrirAtividades, child: const Text('Ver')),
+                ]),
+              ),
             const Secao('Programação'),
             item(Icons.calendar_month, 'Agenda e eventos', 'Novo evento, editar e excluir — aparece na agenda e nos destaques',
                 () => abrir(const AgendaScreen(gerenciar: true))),
@@ -76,9 +146,12 @@ class AdminScreen extends StatelessWidget {
                 () => abrir(const HorariosScreen(gerenciar: true))),
             item(Icons.palette_outlined, 'Tipos de evento e cores', 'Culto geral, ceia, senhoras, jovens...',
                 () => abrir(const CategoriasAdmin())),
-            const Secao('Ofertas'),
-            item(Icons.qr_code_2, 'Ofertas (PIX)', 'QR Code, chave PIX, titular e orientação',
-                () => abrir(const PixAdmin()), cor: const Color(0xFF15803D)),
+            if (pixAtivo) ...[
+              // PIX desligado por enquanto (lib/recursos.dart)
+              const Secao('Ofertas'),
+              item(Icons.qr_code_2, 'Ofertas (PIX)', 'QR Code, chave PIX, titular e orientação',
+                  () => abrir(const PixAdmin()), cor: const Color(0xFF15803D)),
+            ],
             const Secao('Cuidado pastoral'),
             item(Icons.front_hand_outlined, 'Pedidos de oração', 'Abertos e encerrados, contatos e mural',
                 () => abrir(const PedidosAdmin()), cor: const Color(0xFFC62828)),
@@ -96,6 +169,33 @@ class AdminScreen extends StatelessWidget {
                       'Quem pode entrar nesta área (só o administrador principal)',
                       () => abrir(const EquipeAdmin()), cor: const Color(0xFF8A6A00))
                   : const SizedBox.shrink(),
+            ),
+            // Registro de atividades, alertas e segurança: só o administrador principal
+            ValueListenableBuilder<bool>(
+              valueListenable: Auth.isPrincipal,
+              builder: (_, principal, __) => !principal
+                  ? const SizedBox.shrink()
+                  : Card(
+                      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                      color: Colors.white,
+                      surfaceTintColor: Colors.white,
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: const Color(0xFF8A6A00).withValues(alpha: 0.12),
+                          child: const Icon(Icons.manage_search, color: Color(0xFF8A6A00)),
+                        ),
+                        title: const Text('Atividades e alertas', style: TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: const Text('Quem fez o quê, restaurar itens apagados e tentativas suspeitas'),
+                        trailing: _alertas > 0
+                            ? Badge(
+                                label: Text('$_alertas'),
+                                backgroundColor: const Color(0xFFC62828),
+                                child: const Icon(Icons.notifications_active_outlined, color: Color(0xFFC62828)),
+                              )
+                            : const Icon(Icons.chevron_right),
+                        onTap: _abrirAtividades,
+                      ),
+                    ),
             ),
             item(Icons.privacy_tip_outlined, 'Privacidade e termos', 'O que o site informa às pessoas (LGPD)',
                 () => Navigator.pushNamed(context, '/privacidade'), cor: Colors.black54),
