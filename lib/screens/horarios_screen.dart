@@ -74,7 +74,7 @@ class _HorariosScreenState extends State<HorariosScreen> {
       }
       _recarregar();
     } catch (e) {
-      if (mounted) mostrarMsg(context, 'Erro: $e');
+      if (mounted) mostrarMsg(context, mensagemAmigavel(e));
     }
   }
 

@@ -62,7 +62,7 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
         _erro = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _erro = '$e');
+      if (mounted) setState(() => _erro = mensagemAmigavel(e));
     }
   }
 

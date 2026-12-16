@@ -1,7 +1,8 @@
 -- =====================================================================
 --  BANCO DE DADOS — AD3 CIADSETA · Congregação Nova Jerusalém
 --  Como usar: Supabase > SQL Editor > New query > cole TUDO > Run
---  ANTES de rodar, troque o e-mail da última linha pelo e-mail do pastor/responsável.
+--  Depois de rodar este arquivo, rode TAMBÉM os arquivos de supabase/seguranca/ na ordem (01, 02, 03...).
+--  O PRIMEIRO administrador é criado à parte, com supabase/primeiro_admin.sql (uso único).
 --  Pode rodar de novo sem problema (não apaga dados).
 -- =====================================================================
 
@@ -682,10 +683,8 @@ where not exists (select 1 from public.categorias);
 
 -- =====================================================================
 --  PRIMEIRO ACESSO À LIDERANÇA
---  >>> TROQUE pelo e-mail de quem vai administrar o app <<<
---  Este primeiro e-mail já fica ATIVADO. Faça o primeiro acesso logo em seguida:
---  no app: cadeado no topo > "Primeiro acesso" > e-mail + senha (o código pode ficar vazio).
---  As próximas pessoas são incluídas pelo app (Lista de acesso), que gera um código de convite.
+--  Por segurança, este arquivo NÃO cria administrador nenhum (antes havia um e-mail de exemplo
+--  que entrava já ativado — qualquer pessoa podia se cadastrar com ele).
+--  O primeiro administrador: crie a conta no app (cadeado > Primeiro acesso) e rode
+--  supabase/primeiro_admin.sql UMA vez. Os próximos entram pela Lista de acesso, com código de convite.
 -- =====================================================================
-insert into public.admins (email, nome, ativado, principal) values ('SEU-EMAIL-AQUI@gmail.com', 'Pastor', true, true)
-on conflict (email) do nothing;

@@ -37,7 +37,6 @@ class _ConfigAdminState extends State<ConfigAdmin> {
   };
 
   final Map<String, TextEditingController> _c = {};
-  bool _muralAprovacao = true;
   bool _carregando = true;
   bool _salvando = false;
   String? _erro;
@@ -65,12 +64,11 @@ class _ConfigAdminState extends State<ConfigAdmin> {
     try {
       final d = await Db.config();
       _c.forEach((k, c) => c.text = (d[k] ?? '').toString());
-      _muralAprovacao = (d['mural_aprovacao'] ?? true) as bool;
       if (mounted) setState(() => _carregando = false);
     } catch (e) {
       if (mounted) {
         setState(() {
-          _erro = '$e';
+          _erro = mensagemAmigavel(e);
           _carregando = false;
         });
       }
@@ -79,7 +77,7 @@ class _ConfigAdminState extends State<ConfigAdmin> {
 
   Future<void> _salvar() async {
     setState(() => _salvando = true);
-    final dados = <String, dynamic>{'mural_aprovacao': _muralAprovacao};
+    final dados = <String, dynamic>{};
     _c.forEach((k, c) => dados[k] = vazio(c.text));
     try {
       await Db.salvarConfig(dados);
@@ -90,7 +88,7 @@ class _ConfigAdminState extends State<ConfigAdmin> {
     } catch (e) {
       if (mounted) {
         setState(() => _salvando = false);
-        mostrarMsg(context, 'Erro ao salvar: $e');
+        mostrarMsg(context, mensagemAmigavel(e));
       }
     }
   }
@@ -124,14 +122,12 @@ class _ConfigAdminState extends State<ConfigAdmin> {
                       Card(
                         color: Colors.white,
                         surfaceTintColor: Colors.white,
-                        child: SwitchListTile(
-                          value: _muralAprovacao,
-                          onChanged: (v) => setState(() => _muralAprovacao = v),
-                          title: const Text('Aprovar pedidos públicos antes de aparecerem no mural'),
-                          subtitle: Text(_muralAprovacao
-                              ? 'Ligado: a liderança aprova cada pedido público (recomendado, evita conteúdo impróprio '
-                                  'ou dados de outras pessoas no site).'
-                              : 'Desligado: o pedido público aparece no mural assim que é enviado.'),
+                        // Por segurança e LGPD, a aprovação passou a ser sempre obrigatória (regra no banco).
+                        child: const ListTile(
+                          leading: Icon(Icons.verified_outlined),
+                          title: Text('Pedidos públicos sempre passam por aprovação'),
+                          subtitle: Text('Cada pedido público só aparece no mural depois que a liderança aprova '
+                              '(evita conteúdo impróprio ou dados de outras pessoas no site).'),
                         ),
                       ),
                       const SizedBox(height: 12),

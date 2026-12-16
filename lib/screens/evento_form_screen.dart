@@ -208,7 +208,7 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _salvando = false);
-      mostrarMsg(context, 'Erro ao salvar: $e');
+      mostrarMsg(context, mensagemAmigavel(e));
     }
   }
 

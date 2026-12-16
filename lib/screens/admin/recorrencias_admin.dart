@@ -42,7 +42,7 @@ class _RecorrenciasAdminState extends State<RecorrenciasAdmin> {
         _erro = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _erro = '$e');
+      if (mounted) setState(() => _erro = mensagemAmigavel(e));
     }
   }
 
@@ -54,7 +54,7 @@ class _RecorrenciasAdminState extends State<RecorrenciasAdmin> {
         mostrarMsg(context, n == 0 ? 'A agenda já estava em dia. Nenhum culto novo precisou ser criado.' : '$n culto(s) criado(s) na agenda.');
       }
     } catch (e) {
-      if (mounted) mostrarMsg(context, 'Erro ao gerar: $e');
+      if (mounted) mostrarMsg(context, mensagemAmigavel(e));
     }
     if (mounted) setState(() => _gerando = false);
   }
@@ -89,7 +89,7 @@ class _RecorrenciasAdminState extends State<RecorrenciasAdmin> {
       _carregar();
       if (mounted) mostrarMsg(context, v ? 'Programação ativada. Cultos futuros gerados.' : 'Programação desativada.');
     } catch (e) {
-      if (mounted) mostrarMsg(context, 'Erro: $e');
+      if (mounted) mostrarMsg(context, mensagemAmigavel(e));
     }
   }
 
@@ -105,7 +105,7 @@ class _RecorrenciasAdminState extends State<RecorrenciasAdmin> {
       await RecorrenciaDb.excluir(r.id!);
       _carregar();
     } catch (e) {
-      if (mounted) mostrarMsg(context, 'Erro: $e');
+      if (mounted) mostrarMsg(context, mensagemAmigavel(e));
     }
   }
 
@@ -379,7 +379,7 @@ class _RecorrenciaFormScreenState extends State<RecorrenciaFormScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _salvando = false);
-      mostrarMsg(context, 'Erro ao salvar: $e');
+      mostrarMsg(context, mensagemAmigavel(e));
     }
   }
 
@@ -653,7 +653,7 @@ class _AlternanciaFormScreenState extends State<AlternanciaFormScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _salvando = false);
-      mostrarMsg(context, 'Erro ao salvar: $e');
+      mostrarMsg(context, mensagemAmigavel(e));
     }
   }
 

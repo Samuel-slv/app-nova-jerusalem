@@ -63,7 +63,7 @@ class _MinisteriosScreenState extends State<MinisteriosScreen> {
       }
       _recarregar();
     } catch (e) {
-      if (mounted) mostrarMsg(context, 'Erro: $e');
+      if (mounted) mostrarMsg(context, mensagemAmigavel(e));
     }
   }
 

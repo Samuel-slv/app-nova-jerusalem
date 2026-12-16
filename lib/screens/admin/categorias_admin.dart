@@ -95,7 +95,7 @@ class _CategoriasAdminState extends State<CategoriasAdmin> {
       }
       _recarregar();
     } catch (e) {
-      if (mounted) mostrarMsg(context, 'Erro: $e');
+      if (mounted) mostrarMsg(context, mensagemAmigavel(e));
     }
   }
 

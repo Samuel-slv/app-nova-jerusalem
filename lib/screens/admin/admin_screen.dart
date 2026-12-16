@@ -12,6 +12,7 @@ import 'categorias_admin.dart';
 import 'config_admin.dart';
 import 'cultos_semana_admin.dart';
 import 'equipe_admin.dart';
+import 'mfa_screen.dart';
 import 'pedidos_admin.dart';
 import 'pix_admin.dart';
 import 'recorrencias_admin.dart';
@@ -197,6 +198,10 @@ class _AdminScreenState extends State<AdminScreen> {
                       ),
                     ),
             ),
+            item(Icons.shield_outlined, 'Minha segurança',
+                'Verificação em 2 etapas e sair de todos os aparelhos',
+                () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SegurancaContaScreen())),
+                cor: const Color(0xFF1B5E20)),
             item(Icons.privacy_tip_outlined, 'Privacidade e termos', 'O que o site informa às pessoas (LGPD)',
                 () => Navigator.pushNamed(context, '/privacidade'), cor: Colors.black54),
             const SizedBox(height: 16),
