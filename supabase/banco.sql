@@ -410,7 +410,11 @@ begin
   for r in select * from public.programacoes_recorrentes
             where ativo and (p_regra is null or id = p_regra) loop
     d := greatest(v_hoje, r.data_inicio);
-    v_ate := least(v_hoje + greatest(p_dias, 1), coalesce(r.data_fim, v_hoje + greatest(p_dias, 1)));
+    -- com data de fim (ex.: "próximos 6 meses"): gera tudo até o fim (no máximo 400 dias);
+    -- sem data de fim: gera só a janela p_dias (o agendamento diário vai completando)
+    v_ate := case when r.data_fim is not null
+                  then least(r.data_fim, v_hoje + 400)
+                  else v_hoje + greatest(p_dias, 1) end;
     while d <= v_ate loop
       if public.recorrencia_bate(r.frequencia, r.dia_semana, r.intervalo_semanas, r.semana_do_mes,
                                  r.data_inicio, r.data_fim, d)

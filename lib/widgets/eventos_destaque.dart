@@ -5,6 +5,7 @@ import '../models.dart';
 import '../screens/evento_form_screen.dart';
 import '../services/ao_vivo.dart';
 import '../services/db.dart';
+import '../services/evento_acoes.dart';
 import '../theme.dart';
 import '../util/tempo.dart';
 import 'comum.dart';
@@ -213,15 +214,7 @@ void abrirEvento(BuildContext context, Evento e, List<Categoria> cats,
       },
       onApagar: () async {
         Navigator.pop(ctx);
-        if (!await confirmar(context, 'Apagar "${e.titulo}" do dia ${DateFormat('dd/MM/yyyy').format(e.data)}?')) {
-          return;
-        }
-        try {
-          await Db.apagar('eventos', e.id);
-          aposMudar?.call();
-        } catch (err) {
-          if (context.mounted) mostrarMsg(context, 'Erro ao apagar: $err');
-        }
+        if (await apagarEvento(context, e)) aposMudar?.call();
       },
     ),
   );

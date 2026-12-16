@@ -116,8 +116,10 @@ class Recorrencia {
     final masculino = diaSemana == 0 || diaSemana == 6;
     final String quando;
     if (frequencia == 'mensal') {
-      final n = nomesSemanaMes[semanaDoMes ?? 1] ?? '1º';
-      quando = n == 'Último' ? '${masculino ? 'Último' : 'Última'} $dia do mês' : '$n $dia do mês';
+      final sm = semanaDoMes ?? 1;
+      quando = sm == -1
+          ? '${masculino ? 'Último' : 'Última'} $dia do mês'
+          : '$sm${masculino ? 'º' : 'ª'} $dia do mês';
     } else if (intervaloSemanas == 2) {
       quando = '${_cap(dia)} sim, $dia não (a cada 2 semanas)';
     } else if (intervaloSemanas > 2) {

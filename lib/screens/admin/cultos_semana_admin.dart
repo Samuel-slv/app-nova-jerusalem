@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../models.dart';
 import '../../services/ao_vivo.dart';
 import '../../services/db.dart';
+import '../../services/evento_acoes.dart';
 import '../../theme.dart';
 import '../../util/tempo.dart';
 import '../../widgets/comum.dart';
@@ -105,19 +106,7 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
   }
 
   Future<void> _apagar(Evento e) async {
-    final aviso = e.recorrenciaId != null
-        ? '\n\nEste culto veio de uma programação recorrente.'
-        : '';
-    if (!await confirmar(
-        context, 'Apagar "${e.titulo}" de ${DateFormat("EEEE, dd/MM", 'pt_BR').format(e.data)}?$aviso')) {
-      return;
-    }
-    try {
-      await Db.apagar('eventos', e.id);
-      _carregar();
-    } catch (err) {
-      if (mounted) mostrarMsg(context, 'Erro ao apagar: $err');
-    }
+    if (await apagarEvento(context, e)) _carregar();
   }
 
   Future<void> _confirmarSemana() async {

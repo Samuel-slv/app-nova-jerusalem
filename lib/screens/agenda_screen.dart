@@ -5,6 +5,7 @@ import '../models.dart';
 import '../services/ao_vivo.dart';
 import '../services/auth.dart';
 import '../services/db.dart';
+import '../services/evento_acoes.dart';
 import '../services/recorrencia_db.dart';
 import '../theme.dart';
 import '../util/tempo.dart';
@@ -148,13 +149,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
   }
 
   Future<void> _apagar(Evento e) async {
-    if (!await confirmar(context, 'Apagar "${e.titulo}" do dia ${DateFormat('dd/MM/yyyy').format(e.data)}?')) return;
-    try {
-      await Db.apagar('eventos', e.id);
-      _carregar(silencioso: true);
-    } catch (err) {
-      if (mounted) mostrarMsg(context, 'Erro ao apagar: $err');
-    }
+    if (await apagarEvento(context, e)) _carregar(silencioso: true);
   }
 
   void _detalhes(Evento e) {
