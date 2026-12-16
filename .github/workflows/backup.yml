@@ -1,0 +1,200 @@
+# Backup diário CIFRADO do banco (Supabase) + teste automático de restauração.
+#
+# Só funciona depois de criar 2 segredos no GitHub (passo a passo em docs/infra/backup.md):
+#   SUPABASE_DB_URL  = connection string do "Session pooler" do Supabase (com a senha do banco)
+#   BACKUP_SENHA     = senha longa e aleatória usada para cifrar o backup (guarde num gerenciador de senhas!)
+# Sem os segredos, o robô só avisa e não faz nada.
+#
+# O backup (pg_dump dos schemas public, auth e storage) é cifrado com AES-256 (gpg) ANTES de sair da
+# máquina do robô e fica 14 dias nos "Artifacts" desta execução. A URL e a senha nunca são impressas.
+# Em seguida outro robô baixa, decifra, restaura num Postgres vazio e confere se os dados estão lá.
+name: Backup do banco
+
+on:
+  schedule:
+    - cron: '37 6 * * *'   # todo dia às 06:37 UTC = 03:37 em Brasília (fora do horário de uso)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  segredos:
+    name: Conferir segredos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions: {}
+    outputs:
+      ok: ${{ steps.conferir.outputs.ok }}
+    steps:
+      - id: conferir
+        env:
+          TEM_URL: ${{ secrets.SUPABASE_DB_URL != '' }}
+          TEM_SENHA: ${{ secrets.BACKUP_SENHA != '' }}
+        run: |
+          if [ "$TEM_URL" = "true" ] && [ "$TEM_SENHA" = "true" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Backup desligado: crie os segredos SUPABASE_DB_URL e BACKUP_SENHA (docs/infra/backup.md)."
+          fi
+
+  backup:
+    name: Backup cifrado
+    needs: segredos
+    if: needs.segredos.outputs.ok == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {}
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+    outputs:
+      artefato: ${{ steps.nome.outputs.artefato }}
+      imagem: ${{ steps.versao.outputs.imagem }}
+    steps:
+      - id: nome
+        run: echo "artefato=backup-$(date -u +%Y-%m-%d)-${GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+
+      # pg_dump da mesma versão (ou mais nova) que o servidor: descobre a versão e usa a imagem oficial
+      - name: Versão do Postgres do Supabase
+        id: versao
+        if: env.SUPABASE_DB_URL != ''
+        run: |
+          set +x
+          NUM=$(docker run --rm --network host -e SUPABASE_DB_URL postgres:17 \
+                  sh -c 'psql "$SUPABASE_DB_URL" -X -A -t -c "show server_version_num"' 2>/dev/null | tr -dc '0-9')
+          [ -n "$NUM" ] || { echo "::error::Não consegui conectar no banco. Confira o segredo SUPABASE_DB_URL (use o Session pooler, porta 5432)."; exit 1; }
+          MAJOR=$((NUM / 10000)); [ "$MAJOR" -lt 17 ] && MAJOR=17
+          echo "PG_IMAGEM=postgres:${MAJOR}" >> "$GITHUB_ENV"
+          echo "imagem=postgres:${MAJOR}" >> "$GITHUB_OUTPUT"
+          echo "Servidor Postgres versão ${NUM}; usando pg_dump da imagem postgres:${MAJOR}"
+
+      # Dados de contas (auth.users/identities) entram para poder restaurar os logins da liderança.
+      # Ficam de fora: sessões e tokens (refresh_tokens, sessions...), segredos de MFA e registros internos.
+      - name: pg_dump (public, auth, storage)
+        if: env.SUPABASE_DB_URL != ''
+        run: |
+          set +x
+          umask 077
+          docker run --rm --network host --user "$(id -u):$(id -g)" -e SUPABASE_DB_URL -v "$RUNNER_TEMP:/saida" "$PG_IMAGEM" \
+            sh -c 'umask 077; pg_dump "$SUPABASE_DB_URL" --format=custom --compress=9 --lock-wait-timeout=60s \
+                     --no-publications --no-subscriptions \
+                     --schema=public --schema=auth --schema=storage \
+                     --exclude-table-data=auth.sessions --exclude-table-data=auth.refresh_tokens \
+                     --exclude-table-data=auth.mfa_amr_claims --exclude-table-data=auth.mfa_challenges \
+                     --exclude-table-data=auth.mfa_factors --exclude-table-data=auth.flow_state \
+                     --exclude-table-data=auth.one_time_tokens --exclude-table-data=auth.audit_log_entries \
+                     --exclude-table-data=auth.saml_relay_states \
+                     --file=/saida/banco.dump' 2> "$RUNNER_TEMP/pg_dump.err" \
+            || { echo "::error::pg_dump falhou:"; grep -o 'error: [^"]*' "$RUNNER_TEMP/pg_dump.err" | cut -c1-160 | sort -u; exit 1; }
+          echo "Tamanho do backup (antes de cifrar): $(du -h "$RUNNER_TEMP/banco.dump" | cut -f1)"
+
+      - name: Cifrar (AES-256) e apagar o arquivo aberto
+        if: env.BACKUP_SENHA != ''
+        run: |
+          set +x
+          mkdir -p backup
+          printf '%s' "$BACKUP_SENHA" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
+            --symmetric --cipher-algo AES256 --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 \
+            --compress-algo none --output backup/banco.dump.gpg "$RUNNER_TEMP/banco.dump"
+          shred -u "$RUNNER_TEMP/banco.dump" 2>/dev/null || rm -f "$RUNNER_TEMP/banco.dump"
+          (cd backup && sha256sum banco.dump.gpg > banco.dump.gpg.sha256 && cat banco.dump.gpg.sha256)
+
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: ${{ steps.nome.outputs.artefato }}
+          path: backup/
+          retention-days: 14
+          if-no-files-found: error
+
+  teste-restauracao:
+    name: Teste de restauração
+    needs: backup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {}
+    services:
+      postgres:
+        image: ${{ needs.backup.outputs.imagem }}   # mesma versão do pg_dump
+        env:
+          POSTGRES_PASSWORD: postgres   # banco descartável, só dentro desta execução
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      BACKUP_SENHA: ${{ secrets.BACKUP_SENHA }}
+      PG_IMAGEM: ${{ needs.backup.outputs.imagem }}
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: ${{ needs.backup.outputs.artefato }}
+          path: backup
+
+      - name: Conferir integridade e decifrar
+        run: |
+          set +x
+          umask 077
+          (cd backup && sha256sum -c banco.dump.gpg.sha256)
+          printf '%s' "$BACKUP_SENHA" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
+            --decrypt --output "$RUNNER_TEMP/banco.dump" backup/banco.dump.gpg
+          echo "Decifrado: $(du -h "$RUNNER_TEMP/banco.dump" | cut -f1)"
+
+      # Papéis e extensões que o Supabase já tem (num Postgres vazio precisam existir antes)
+      - name: Preparar Postgres vazio (papéis/extensões do Supabase)
+        run: |
+          docker run --rm --network host -e PGPASSWORD=postgres "$PG_IMAGEM" \
+            psql -h localhost -U postgres -X -q -v ON_ERROR_STOP=1 -c "
+              do \$\$ declare r text; begin
+                foreach r in array array['anon','authenticated','service_role','authenticator','supabase_admin',
+                  'supabase_auth_admin','supabase_storage_admin','dashboard_user','pgbouncer','supabase_realtime_admin'] loop
+                  if not exists (select 1 from pg_roles where rolname = r) then execute format('create role %I nologin', r); end if;
+                end loop; end \$\$;
+              create schema if not exists extensions;
+              create extension if not exists pgcrypto with schema extensions;
+              create extension if not exists \"uuid-ossp\" with schema extensions;"
+
+      # Erros de objetos internos do Supabase (gatilhos de eventos, extensões ausentes) são esperados num
+      # Postgres comum; o que importa é a conferência abaixo. O log de erros NÃO é impresso (poderia conter dados).
+      - name: Restaurar
+        run: |
+          set +x
+          docker run --rm --network host -e PGPASSWORD=postgres -v "$RUNNER_TEMP:/entrada:ro" "$PG_IMAGEM" \
+            pg_restore -h localhost -U postgres -d postgres --no-owner --no-privileges /entrada/banco.dump \
+            2> "$RUNNER_TEMP/restore.err" || true
+          echo "Avisos/erros na restauração: $(grep -c 'error:' "$RUNNER_TEMP/restore.err" || true) (tipos abaixo, sem dados)"
+          grep -o 'ERROR: *[a-z][a-z ]*' "$RUNNER_TEMP/restore.err" | cut -c1-60 | sort | uniq -c | head -20 || true
+          shred -u "$RUNNER_TEMP/banco.dump" "$RUNNER_TEMP/restore.err" 2>/dev/null || true
+
+      - name: Conferir dados restaurados (só contagens)
+        run: |
+          docker run --rm --network host -e PGPASSWORD=postgres "$PG_IMAGEM" \
+            psql -h localhost -U postgres -X -q -v ON_ERROR_STOP=1 -c "
+              do \$\$
+              declare t text; n bigint; faltam text := '';
+              begin
+                foreach t in array array['public.admins','public.configuracoes','public.categorias','public.eventos',
+                    'public.horarios','public.ministerios','public.pedidos_oracao','public.programacoes_recorrentes',
+                    'auth.users','storage.buckets','storage.objects'] loop
+                  if to_regclass(t) is null then faltam := faltam || ' ' || t; continue; end if;
+                  execute format('select count(*) from %s', t) into n;
+                  raise notice '% linhas: %', rpad(t, 32), n;
+                end loop;
+                if faltam <> '' then raise exception 'tabelas que não voltaram:%', faltam; end if;
+                if (select count(*) from public.categorias) = 0 then raise exception 'categorias vazia'; end if;
+                if (select count(*) from public.configuracoes) <> 1 then raise exception 'configuracoes sem a linha da igreja'; end if;
+                if (select count(*) from public.admins) = 0 then raise exception 'lista de acesso vazia'; end if;
+                if (select count(*) from auth.users) = 0 then raise exception 'nenhuma conta em auth.users'; end if;
+                raise notice 'OK: backup restaurável';
+              end \$\$;"

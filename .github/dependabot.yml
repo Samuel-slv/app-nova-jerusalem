@@ -1,12 +1,31 @@
-# Avisa (abrindo um pedido de alteração no GitHub) quando houver atualização,
-# inclusive de segurança, nas bibliotecas do app e nas ações da publicação.
+# Avisa (abrindo um pedido de alteração no GitHub) quando houver atualização, inclusive de
+# segurança, nas bibliotecas do app (pub) e nas ações do robô de publicação (github-actions).
+# Toda atualização passa pelos testes de segurança e pelo build antes de poder entrar na main.
 version: 2
 updates:
   - package-ecosystem: "pub"
     directory: "/"
     schedule:
-      interval: "monthly"
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
+    groups:
+      bibliotecas-menores:
+        update-types: ["minor", "patch"]
+    ignore:
+      # intl é travado pela versão do Flutter (flutter_localizations); muda junto com o Flutter
+      - dependency-name: "intl"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "monthly"
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "America/Sao_Paulo"
+    open-pull-requests-limit: 5
+    groups:
+      acoes:
+        patterns: ["*"]

@@ -1,7 +1,22 @@
+# Cabeçalhos de segurança do site (Cloudflare Pages lê este arquivo na raiz do site publicado).
+# Content-Security-Policy (CSP): de onde o site pode carregar scripts, dados, imagens etc.
+#  - script-src: o próprio site + CanvasKit do Flutter (www.gstatic.com) + Turnstile (challenges.cloudflare.com).
+#    'wasm-unsafe-eval' é exigido para o WebAssembly do Flutter (CanvasKit/skwasm); NÃO libera eval() de JS.
+#    Nenhum script embutido: os nossos ficam em web/pwa.js e web/turnstile.js (ci/personalizar.py confere;
+#    se um dia o Flutter gerar script embutido, o personalizar.py acrescenta só o hash sha256 dele aqui).
+#  - connect-src: Supabase (https + wss do tempo real), bible-api.com (Bíblia), gstatic (canvaskit.wasm e
+#    fontes Roboto/Noto que o Flutter baixa por fetch), Turnstile. blob: para o Flutter ler imagens/arquivos locais.
+#  - img-src: QR do PIX e imagens do Storage do Supabase; data:/blob: para imagens geradas no app.
+#  - style-src 'unsafe-inline': o Flutter Web cria estilos dinamicamente (não há como evitar).
+#  - frame-ancestors 'none' (+ X-Frame-Options): ninguém pode embutir o site num iframe (clickjacking).
+# Para testar mudanças sem bloquear: troque o nome para Content-Security-Policy-Report-Only numa prévia.
 /*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://challenges.cloudflare.com; connect-src 'self' blob: https://nljoactpuhkaknzoeoqj.supabase.co wss://nljoactpuhkaknzoeoqj.supabase.co https://bible-api.com https://www.gstatic.com https://fonts.gstatic.com https://challenges.cloudflare.com; img-src 'self' data: blob: https://nljoactpuhkaknzoeoqj.supabase.co; font-src 'self' data: https://fonts.gstatic.com; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; manifest-src 'self'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
   Strict-Transport-Security: max-age=31536000
   Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  X-Permitted-Cross-Domain-Policies: none
