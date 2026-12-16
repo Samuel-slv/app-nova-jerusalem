@@ -30,8 +30,13 @@ do $$
 begin
   if exists (select 1 from information_schema.columns
              where table_schema = 'public' and table_name = 'admins' and column_name = 'user_id') then
-    execute $q$update public.admins set user_id = 'aaaaaaaa-0000-0000-0000-000000000001', ativado = true
-               where lower(email) = 'pastor@teste.com'$q$;
+    -- o banco.sql não cria mais administrador (o seed de exemplo foi removido): o teste cria o seu
+    execute $q$insert into public.admins (email, nome, ativado, principal, user_id)
+               values ('pastor@teste.com', 'Pastor Teste', true, true, 'aaaaaaaa-0000-0000-0000-000000000001')
+               on conflict (email) do update set user_id = excluded.user_id, ativado = true$q$;
+  else
+    insert into public.admins (email, nome, ativado, principal) values ('pastor@teste.com', 'Pastor Teste', true, true)
+    on conflict (email) do update set ativado = true;
   end if;
 end $$;
 
