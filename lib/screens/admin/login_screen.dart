@@ -18,6 +18,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final _senha = TextEditingController();
   final _senha2 = TextEditingController();
   final _codigo = TextEditingController();
+  final _focoSenha = FocusNode();
+  final _focoSenha2 = FocusNode();
+  final _focoCodigo = FocusNode();
   bool _primeiroAcesso = false;
   bool _carregando = false;
   bool _verSenha = false;
@@ -29,6 +32,9 @@ class _LoginScreenState extends State<LoginScreen> {
     _senha.dispose();
     _senha2.dispose();
     _codigo.dispose();
+    _focoSenha.dispose();
+    _focoSenha2.dispose();
+    _focoCodigo.dispose();
     super.dispose();
   }
 
@@ -73,8 +79,11 @@ class _LoginScreenState extends State<LoginScreen> {
       appBar: AppBar(title: const Text('Área da Liderança')),
       body: Centralizado(
         max: 440,
-        child: ListView(
+        child: AutofillGroup(
+          child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
+          child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Icon(Icons.admin_panel_settings, size: 64, color: Cores.azul),
             const SizedBox(height: 8),
@@ -101,14 +110,23 @@ class _LoginScreenState extends State<LoginScreen> {
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
+              autofillHints: const [AutofillHints.email, AutofillHints.username],
               autocorrect: false,
+              enableSuggestions: false,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _focoSenha.requestFocus(),
               decoration: const InputDecoration(labelText: 'E-mail', prefixIcon: Icon(Icons.email_outlined)),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _senha,
+              focusNode: _focoSenha,
               obscureText: !_verSenha,
+              autocorrect: false,
+              enableSuggestions: false,
+              keyboardType: TextInputType.visiblePassword,
+              autofillHints: [_primeiroAcesso ? AutofillHints.newPassword : AutofillHints.password],
+              textInputAction: _primeiroAcesso ? TextInputAction.next : TextInputAction.done,
               decoration: InputDecoration(
                 labelText: _primeiroAcesso ? 'Crie uma senha (mín. 8 caracteres)' : 'Senha',
                 prefixIcon: const Icon(Icons.lock_outline),
@@ -118,18 +136,33 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: () => setState(() => _verSenha = !_verSenha),
                 ),
               ),
-              onSubmitted: (_) => _primeiroAcesso ? null : _continuar(),
+              onSubmitted: (_) {
+                if (_primeiroAcesso) {
+                  _focoSenha2.requestFocus();
+                } else {
+                  _continuar();
+                }
+              },
             ),
             if (_primeiroAcesso) ...[
               const SizedBox(height: 14),
               TextField(
                 controller: _senha2,
+                focusNode: _focoSenha2,
                 obscureText: !_verSenha,
+                autocorrect: false,
+                enableSuggestions: false,
+                keyboardType: TextInputType.visiblePassword,
+                autofillHints: const [AutofillHints.newPassword],
+                textInputAction: TextInputAction.next,
+                onSubmitted: (_) => _focoCodigo.requestFocus(),
                 decoration: const InputDecoration(labelText: 'Repita a senha', prefixIcon: Icon(Icons.lock_outline)),
               ),
               const SizedBox(height: 14),
               TextField(
                 controller: _codigo,
+                focusNode: _focoCodigo,
+                textInputAction: TextInputAction.done,
                 textCapitalization: TextCapitalization.characters,
                 autocorrect: false,
                 decoration: const InputDecoration(
@@ -158,6 +191,8 @@ class _LoginScreenState extends State<LoginScreen> {
               style: TextStyle(color: Colors.black54, fontSize: 13),
             ),
           ],
+          ),
+          ),
         ),
       ),
     );

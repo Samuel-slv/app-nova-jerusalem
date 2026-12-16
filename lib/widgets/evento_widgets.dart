@@ -5,51 +5,117 @@ import '../models.dart';
 import '../services/auth.dart';
 import 'comum.dart';
 
+/// Cartão de evento (mobile-first): bloco de horário em destaque, nome do culto forte,
+/// tipo/local com hierarquia menor e selos "Culto" e "Confirmado". Área de toque ≥ 64 px.
 class EventoCard extends StatelessWidget {
   final Evento evento;
   final Categoria? categoria;
   final bool mostrarData;
   final VoidCallback onTap;
+
+  /// true = já aconteceu (aparece esmaecido, com "já aconteceu")
+  final bool jaPassou;
   const EventoCard({
     super.key,
     required this.evento,
     required this.categoria,
     required this.onTap,
     this.mostrarData = false,
+    this.jaPassou = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final cor = categoria?.color ?? Colors.grey;
-    final linha2 = [
-      if (mostrarData) DateFormat("EEE dd/MM", 'pt_BR').format(evento.data),
-      evento.horario,
+    final semHora = evento.horaInicio == null;
+    final hora = semHora ? 'Dia' : horaBonita(evento.horaInicio);
+    final sub = semHora ? 'todo' : (evento.horaFim != null ? 'até ${horaBonita(evento.horaFim)}' : '');
+    final dataTxt = mostrarData ? DateFormat("EEE, dd/MM", 'pt_BR').format(evento.data).replaceAll('.', '') : null;
+    final secundaria = [
+      if (categoria != null && categoria!.nome != evento.titulo) categoria!.nome,
       if (evento.local != null) evento.local!,
     ].join(' · ');
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      color: Colors.white,
-      surfaceTintColor: Colors.white,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Container(width: 6, color: cor),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(evento.titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                  if (categoria != null && categoria!.nome != evento.titulo)
-                    Text(categoria!.nome, style: TextStyle(color: cor, fontSize: 12, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 2),
-                  Text(linha2, style: const TextStyle(color: Colors.black54)),
-                ]),
-              ),
-            ),
-            const Padding(padding: EdgeInsets.only(right: 8), child: Icon(Icons.chevron_right, color: Colors.black26)),
+
+    Widget selo(String t, Color c, IconData i) => Container(
+          margin: const EdgeInsets.only(right: 6, top: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(i, size: 13, color: c),
+            const SizedBox(width: 4),
+            Text(t, style: TextStyle(color: c, fontSize: 11.5, fontWeight: FontWeight.w700)),
           ]),
+        );
+
+    return Opacity(
+      opacity: jaPassou ? 0.6 : 1,
+      child: Card(
+        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+        color: Colors.white,
+        surfaceTintColor: Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                // Bloco do horário (e data) em destaque, na cor do tipo
+                Container(
+                  width: 74,
+                  color: cor,
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    if (dataTxt != null)
+                      Text(dataTxt,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                    Text(hora,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+                    if (sub.isNotEmpty)
+                      Text(sub, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 11)),
+                  ]),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(evento.titulo,
+                              style: TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w800,
+                                height: 1.2,
+                                decoration: jaPassou ? TextDecoration.lineThrough : null,
+                              )),
+                          if (secundaria.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(secundaria,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.black54, fontSize: 13.5)),
+                          ],
+                          if (evento.ehCulto || evento.confirmado || jaPassou)
+                            Wrap(children: [
+                              if (evento.ehCulto) selo('Culto', const Color(0xFF0B2A5B), Icons.church_outlined),
+                              if (evento.confirmado)
+                                selo('Confirmado', const Color(0xFF15803D), Icons.verified_outlined),
+                              if (jaPassou) selo('Já aconteceu', Colors.black54, Icons.history),
+                            ]),
+                        ]),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(right: 8),
+                  child: Icon(Icons.chevron_right, color: Colors.black26),
+                ),
+              ]),
+            ),
+          ),
         ),
       ),
     );

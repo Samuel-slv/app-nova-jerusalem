@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -13,8 +13,14 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Acessibilidade no site: liga a árvore de leitores de tela (NVDA, VoiceOver, TalkBack)
-  if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
+  // Acessibilidade no site: liga a árvore de leitores de tela SÓ no computador (Windows/Linux).
+  // No celular/tablet (Android, iPhone, iPad — que pode se identificar como macOS) forçar a
+  // semântica faz o toque cair nos nós de acessibilidade e o teclado não abre nos campos de texto.
+  // Nesses aparelhos o Flutter mantém o botão próprio "Ativar acessibilidade" para leitores de tela.
+  if (kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux)) {
+    SemanticsBinding.instance.ensureSemantics();
+  }
   await initializeDateFormatting('pt_BR');
   if (Config.configurado) {
     await Supabase.initialize(url: Config.supabaseUrl, anonKey: Config.supabaseAnonKey);
