@@ -13,7 +13,8 @@ import '../../widgets/comum.dart';
 ///  - Abas: Abertos / Encerrados (encerrados com filtro: atendidas / não atendidas)
 ///  - O pedido fica em aberto até alguém da liderança encerrar
 ///  - Encerrar: "Oração atendida" ou "Oração não atendida"
-///  - O telefone fica sempre visível para a liderança (emergências)
+///  - O telefone fica escondido até tocar em "Mostrar contato" (cada consulta fica registrada)
+///  - Quem encerrou e quando são gravados pelo servidor (conta logada)
 ///  - A lista se atualiza sozinha quando chega um pedido novo (tempo real)
 class PedidosAdmin extends StatefulWidget {
   const PedidosAdmin({super.key});
@@ -24,6 +25,10 @@ class PedidosAdmin extends StatefulWidget {
 class _PedidosAdminState extends State<PedidosAdmin> {
   static String _ultimoQuem = '';
   List<PedidoOracao>? _pedidos;
+  // Dados extras por pedido (código, anônimo, quer contato, tem telefone)
+  Map<int, ({PedidoOracao pedido, String codigo, bool anonimo, bool querContato, bool temTelefone})> _extras = {};
+  // Telefones já abertos nesta tela (cada abertura é registrada no banco)
+  final Map<int, String?> _contatos = {};
   String? _erro;
   String _filtroEncerrados = 'todos'; // todos | atendido | nao_atendido
   AoVivo? _aoVivo;
@@ -32,7 +37,8 @@ class _PedidosAdminState extends State<PedidosAdmin> {
   void initState() {
     super.initState();
     if (_ultimoQuem.isEmpty) _ultimoQuem = (Auth.emailAtual ?? '').split('@').first;
-    // Retenção: apaga encerrados há mais de 12 meses (abertos nunca são apagados)
+    // Prazo de guarda (também roda todo dia no banco): encerrados há mais de 12 meses são apagados;
+    // abertos há mais de 6 meses são encerrados e têm o telefone apagado.
     Db.limparPedidosAntigos().catchError((_) => 0).whenComplete(_carregar);
     _aoVivo = AoVivo(['pedidos_oracao'], _carregar);
   }
@@ -45,15 +51,31 @@ class _PedidosAdminState extends State<PedidosAdmin> {
 
   Future<void> _carregar() async {
     try {
-      final p = await Db.todosPedidos();
+      final l = await Db.pedidosLideranca();
       if (mounted) {
         setState(() {
-          _pedidos = p;
+          _pedidos = l.map((e) => e.pedido).toList();
+          _extras = {for (final e in l) e.pedido.id: e};
           _erro = null;
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _erro = '$e');
+      if (mounted) setState(() => _erro = Db.mensagemPedido(e, padrao: 'Verifique a internet e tente de novo.'));
+    }
+  }
+
+  bool _temTelefone(PedidoOracao p) => _extras[p.id]?.temTelefone ?? false;
+
+  /// Busca o telefone no banco (fica registrado quem viu e quando).
+  Future<String?> _abrirContato(PedidoOracao p) async {
+    if (_contatos.containsKey(p.id)) return _contatos[p.id];
+    try {
+      final t = await Db.abrirContato(p.id);
+      if (mounted) setState(() => _contatos[p.id] = t);
+      return t;
+    } catch (e) {
+      if (mounted) mostrarMsg(context, Db.mensagemPedido(e, padrao: 'Não foi possível abrir o contato. Tente de novo.'));
+      return null;
     }
   }
 
@@ -97,12 +119,18 @@ class _PedidosAdminState extends State<PedidosAdmin> {
                 const SizedBox(height: 14),
                 TextField(
                   controller: quem,
-                  decoration: const InputDecoration(labelText: 'Quem está encerrando', hintText: 'Ex.: Pr. João'),
+                  decoration: const InputDecoration(
+                    labelText: 'Seu nome na mensagem de WhatsApp (opcional)',
+                    hintText: 'Ex.: Pr. João',
+                    helperText: 'Quem encerrou fica registrado automaticamente pela sua conta.',
+                    helperMaxLines: 2,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: obs,
                   maxLines: 3,
+                  maxLength: 1000,
                   decoration: const InputDecoration(labelText: 'Observação (opcional)', hintText: 'Ex.: Cirurgia correu bem'),
                 ),
               ]),
@@ -122,11 +150,11 @@ class _PedidosAdminState extends State<PedidosAdmin> {
     final nomeQuem = quem.text.trim().isEmpty ? 'Liderança' : quem.text.trim();
     _ultimoQuem = nomeQuem;
     try {
-      await Db.encerrarPedido(p.id, atendida: atendida!, quem: nomeQuem, observacao: obs.text);
+      await Db.encerrarPedido(p.id, atendida: atendida!, observacao: obs.text);
       await _carregar();
       if (mounted) _mostrarContato(p, nomeQuem, atendida!);
     } catch (e) {
-      if (mounted) mostrarMsg(context, 'Erro: $e');
+      if (mounted) mostrarMsg(context, Db.mensagemPedido(e, padrao: 'Não foi possível encerrar. Tente de novo.'));
     }
   }
 
@@ -134,38 +162,58 @@ class _PedidosAdminState extends State<PedidosAdmin> {
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(atendida ? Icons.celebration : Icons.check_circle, color: const Color(0xFF15803D)),
-              const SizedBox(width: 8),
-              Text(atendida ? 'Encerrado: oração atendida' : 'Encerrado: oração não atendida',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            ]),
-            const SizedBox(height: 12),
-            Text('Contato de ${p.nome ?? 'a pessoa'}:', style: const TextStyle(fontSize: 15)),
-            const SizedBox(height: 4),
-            SelectableText(p.telefone ?? 'sem telefone',
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 16),
-            if (p.telefone != null) _botoesContato(ctx, p, quem),
-          ]),
-        ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final aberto = _contatos.containsKey(p.id);
+          final tel = _contatos[p.id];
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(atendida ? Icons.celebration : Icons.check_circle, color: const Color(0xFF15803D)),
+                  const SizedBox(width: 8),
+                  Text(atendida ? 'Encerrado: oração atendida' : 'Encerrado: oração não atendida',
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                ]),
+                const SizedBox(height: 12),
+                if (!_temTelefone(p))
+                  const Text('A pessoa não deixou telefone (não pediu contato).', style: TextStyle(fontSize: 15))
+                else if (!aberto)
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await _abrirContato(p);
+                      if (ctx.mounted) setS(() {});
+                    },
+                    icon: const Icon(Icons.visibility_outlined),
+                    label: Text('Mostrar contato de ${p.nome ?? 'a pessoa'}'),
+                  )
+                else ...[
+                  Text('Contato de ${p.nome ?? 'a pessoa'}:', style: const TextStyle(fontSize: 15)),
+                  const SizedBox(height: 4),
+                  SelectableText(tel ?? 'sem telefone',
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 16),
+                  if (tel != null) _botoesContato(ctx, p, tel, quem),
+                ],
+              ]),
+            ),
+          );
+        },
       ),
     );
   }
 
-  Widget _botoesContato(BuildContext ctx, PedidoOracao p, String quem) => Wrap(spacing: 8, runSpacing: 8, children: [
+  Widget _botoesContato(BuildContext ctx, PedidoOracao p, String telefone, String quem) =>
+      Wrap(spacing: 8, runSpacing: 8, children: [
         FilledButton.icon(
           style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1B7F3B)),
-          onPressed: () => abrirLink(ctx, linkWhatsapp(p.telefone!, texto: _msgWhatsapp(p, quem))),
+          onPressed: () => abrirLink(ctx, linkWhatsapp(telefone, texto: _msgWhatsapp(p, quem))),
           icon: const Icon(Icons.chat),
           label: const Text('WhatsApp'),
         ),
         OutlinedButton.icon(
-          onPressed: () => abrirLink(ctx, 'tel:${p.telefone!.replaceAll(RegExp(r'[^0-9+]'), '')}'),
+          onPressed: () => abrirLink(ctx, 'tel:${telefone.replaceAll(RegExp(r'[^0-9+]'), '')}'),
           icon: const Icon(Icons.phone),
           label: const Text('Ligar'),
         ),
@@ -182,14 +230,19 @@ class _PedidosAdminState extends State<PedidosAdmin> {
         case 'desaprovar':
           await Db.aprovarNoMural(p.id, false);
         case 'privado':
-          await Db.atualizar('pedidos_oracao', p.id, {'publico': false, 'aprovado_mural': false});
+          if (!await confirmar(context,
+              'Tornar privado? O pedido sai do mural e não poderá voltar a ser público (a escolha de publicar é da pessoa).',
+              sim: 'Tornar privado')) {
+            return;
+          }
+          await Db.tornarPrivado(p.id);
         case 'apagar':
           if (!await confirmar(context, 'Apagar definitivamente o pedido de ${p.nome ?? 'Anônimo'}?')) return;
           await Db.apagar('pedidos_oracao', p.id);
       }
       _carregar();
     } catch (e) {
-      if (mounted) mostrarMsg(context, 'Erro: $e');
+      if (mounted) mostrarMsg(context, Db.mensagemPedido(e, padrao: 'Não foi possível concluir. Tente de novo.'));
     }
   }
 
@@ -268,6 +321,11 @@ class _PedidosAdminState extends State<PedidosAdmin> {
           child: Text(t, style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w700)),
         );
     final urgenteAberto = p.urgente && p.aberto;
+    final extra = _extras[p.id];
+    final temTelefone = extra?.temTelefone ?? false;
+    final aberto = _contatos.containsKey(p.id);
+    final telefone = _contatos[p.id];
+    final tel = telefone ?? '';
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -294,8 +352,16 @@ class _PedidosAdminState extends State<PedidosAdmin> {
                   if (p.publico && !p.aprovadoMural) selo('AGUARDANDO APROVAÇÃO', const Color(0xFFB45309)),
                   if (p.publico && p.aprovadoMural) selo('NO MURAL', const Color(0xFF15803D)),
                   if (p.motivo != null) selo(p.motivo!.toUpperCase(), Cores.azul),
+                  if (p.publico && (extra?.anonimo ?? false)) selo('ANÔNIMO NO MURAL', Colors.black54),
+                  if (extra != null && !extra.querContato) selo('NÃO PEDIU CONTATO', Colors.black54),
                   if (p.publico && p.orando > 0) selo('${p.orando} ORARAM', const Color(0xFF15803D)),
                 ]),
+                if (extra != null && extra.codigo.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: SelectableText('Código do pedido: ${extra.codigo}',
+                        style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                  ),
               ]),
             ),
             PopupMenuButton<String>(
@@ -322,23 +388,37 @@ class _PedidosAdminState extends State<PedidosAdmin> {
             child: Text(p.pedido, style: const TextStyle(fontSize: 15)),
           ),
           const SizedBox(height: 8),
-          // Contato sempre visível para a liderança (emergências) — nunca aparece ao público
+          // Contato escondido até tocar em "Mostrar contato" (cada consulta fica registrada) — nunca aparece ao público
           Row(children: [
             const Icon(Icons.phone, size: 16, color: Colors.black54),
             const SizedBox(width: 6),
-            Expanded(
-                child: SelectableText(p.telefone ?? 'sem telefone', style: const TextStyle(fontWeight: FontWeight.w600))),
-            if (p.telefone != null) ...[
-              IconButton(
-                tooltip: 'WhatsApp',
-                icon: const Icon(Icons.chat, color: Color(0xFF1B7F3B)),
-                onPressed: () => abrirLink(context, linkWhatsapp(p.telefone!, texto: _msgWhatsapp(p, _ultimoQuem))),
-              ),
-              IconButton(
-                tooltip: 'Ligar',
-                icon: const Icon(Icons.call, color: Cores.azul),
-                onPressed: () => abrirLink(context, 'tel:${p.telefone!.replaceAll(RegExp(r'[^0-9+]'), '')}'),
-              ),
+            if (!temTelefone)
+              const Expanded(child: Text('sem telefone (não pediu contato)', style: TextStyle(color: Colors.black54)))
+            else if (!aberto)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => _abrirContato(p),
+                    child: const Text('Mostrar contato'),
+                  ),
+                ),
+              )
+            else ...[
+              Expanded(
+                  child: SelectableText(telefone ?? 'sem telefone', style: const TextStyle(fontWeight: FontWeight.w600))),
+              if (telefone != null) ...[
+                IconButton(
+                  tooltip: 'WhatsApp',
+                  icon: const Icon(Icons.chat, color: Color(0xFF1B7F3B)),
+                  onPressed: () => abrirLink(context, linkWhatsapp(tel, texto: _msgWhatsapp(p, _ultimoQuem))),
+                ),
+                IconButton(
+                  tooltip: 'Ligar',
+                  icon: const Icon(Icons.call, color: Cores.azul),
+                  onPressed: () => abrirLink(context, 'tel:${tel.replaceAll(RegExp(r'[^0-9+]'), '')}'),
+                ),
+              ],
             ],
           ]),
           if (p.encerrado)
