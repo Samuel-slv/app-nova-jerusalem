@@ -126,6 +126,13 @@ jobs:
       - name: Conferir versões (falha se mudar versão major)
         run: python3 ci/verificar_lock.py /tmp/pubspec.lock.ref pubspec.lock
 
+      - name: Mostrar pubspec.lock (para guardar no repositório)
+        if: hashFiles('pubspec.lock') != ''
+        run: |
+          echo "::group::pubspec.lock"
+          cat pubspec.lock
+          echo "::endgroup::"
+
       - name: Guardar pubspec.lock gerado
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
@@ -159,7 +166,8 @@ jobs:
   publicar-site:
     name: Publicar no ramo site (Cloudflare Pages)
     needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # main → ramo "site" (produção); seguranca → ramo "site-homolog" (pré-visualização do Cloudflare, só para testes)
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/seguranca')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -177,16 +185,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSAO: ${{ github.run_number }}
           COMMIT: ${{ github.sha }}
+          RAMO: ${{ github.ref == 'refs/heads/main' && 'site' || 'site-homolog' }}
         run: |
           AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
           echo "::add-mask::$AUTH"
           GITAUTH=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH")
           REPO_URL="https://github.com/${GITHUB_REPOSITORY}.git"
           rm -rf /tmp/ramo_site && mkdir /tmp/ramo_site && cd /tmp/ramo_site
-          git init -q -b site
+          git init -q -b "$RAMO"
           git config user.name "robo-publicacao"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git "${GITAUTH[@]}" fetch -q --depth 1 "$REPO_URL" site; then
+          if git "${GITAUTH[@]}" fetch -q --depth 1 "$REPO_URL" "$RAMO"; then
             git reset -q --soft FETCH_HEAD
           fi
           git rm -rq --cached . >/dev/null 2>&1 || true
@@ -194,12 +203,14 @@ jobs:
           cp -R "$GITHUB_WORKSPACE/site_pronto/." .
           git add -A
           git commit -qm "Site versão ${VERSAO} (${COMMIT})" --allow-empty
-          git "${GITAUTH[@]}" push -q "$REPO_URL" HEAD:refs/heads/site
+          git "${GITAUTH[@]}" push -q "$REPO_URL" "HEAD:refs/heads/$RAMO"
 
       - name: Preparar arquivos da versão
+        if: github.ref == 'refs/heads/main'
         run: (cd site_pronto && zip -qr ../site-web.zip .)
 
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        if: github.ref == 'refs/heads/main'
         with:
           tag_name: versao-${{ github.run_number }}
           name: Versão ${{ github.run_number }}
