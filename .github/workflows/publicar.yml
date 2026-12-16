@@ -1,93 +1,205 @@
-# Toda vez que algo muda no GitHub, este robô gera o SITE (PWA instalável) e publica:
-#  - no GitHub Pages (https://<usuario>.github.io/<repositorio>/)
-#  - no ramo "site", que o Cloudflare Pages publica (ligação feita no painel do Cloudflare)
-#  - e guarda uma cópia (site-web.zip) em Releases
-# O projeto é só site: sem APK e sem lojas de aplicativos.
+# Toda vez que algo muda no ramo main, este robô:
+#  1) roda os TESTES DE SEGURANÇA do banco (se algum falhar, NADA é publicado);
+#  2) gera o SITE (PWA instalável);
+#  3) publica o site pronto no ramo "site", que o Cloudflare Pages publica sozinho
+#     (endereço oficial: https://nova-jerusalem.pages.dev — ligação feita no painel do Cloudflare, sem chaves aqui);
+#  4) guarda uma cópia (site-web.zip) em Releases;
+#  5) no GitHub Pages (endereço antigo) publica SÓ uma página que redireciona para o endereço oficial.
+# Em pedidos de alteração (pull request) para main e no ramo "seguranca": só testa e gera, sem publicar.
+#
+# Segurança deste arquivo: permissões mínimas por etapa (nada no topo), token do GitHub sem ficar salvo
+# no checkout, ações fixadas por SHA completo (comentário = versão; o Dependabot atualiza), tempo máximo.
 name: Gerar site
 
 on:
   push:
+    branches: [main, seguranca]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
-  group: publicar
-  cancel-in-progress: true
+  group: publicar-${{ github.ref }}
+  # publicação na main: espera a anterior terminar (nunca cancela no meio); PRs: só vale a última
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  publicar:
-    runs-on: ubuntu-latest
+  # ------------------------------------------------------------------
+  # 1) Testes de segurança do banco (Postgres local de teste, dados fictícios)
+  # ------------------------------------------------------------------
+  testes-seguranca:
+    name: Testes de segurança do banco
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres   # banco descartável de teste, só dentro desta execução
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     env:
-      PROJETO_CLOUDFLARE: ad3-nova-jerusalem
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
-      - uses: subosito/flutter-action@v2
+      - name: Cliente do Postgres
+        run: command -v psql || { sudo apt-get update -q && sudo apt-get install -yq postgresql-client; }
+
+      # mock do Supabase + banco.sql (e-mail fictício) + supabase/seguranca/*.sql + todos os *_teste.sql
+      - name: Rodar testes (supabase/testes/rodar_testes.sh)
+        run: |
+          set -o pipefail
+          bash supabase/testes/rodar_testes.sh 2>&1 | tee /tmp/testes.txt
+      - name: Resumo dos testes
+        if: always()
+        run: |
+          {
+            echo '### Testes de segurança do banco'
+            echo '```'
+            sed -n '/================ RESUMO/,$p' /tmp/testes.txt 2>/dev/null || echo 'sem saída'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ------------------------------------------------------------------
+  # 2) Gerar o site (sem nenhuma permissão de escrita)
+  # ------------------------------------------------------------------
+  build:
+    name: Gerar site (web app)
+    needs: testes-seguranca
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: '3.29.3'
           cache: true
 
+      # pubspec.lock do repositório (se já existir) = referência das versões travadas
+      - name: Guardar pubspec.lock do repositório
+        run: |
+          if git ls-files --error-unmatch pubspec.lock >/dev/null 2>&1; then
+            cp pubspec.lock /tmp/pubspec.lock.ref
+            echo "LOCK_NO_REPO=1" >> "$GITHUB_ENV"
+          else
+            echo "LOCK_NO_REPO=0" >> "$GITHUB_ENV"
+          fi
+
       - name: Preparar pasta do site
         run: |
-          flutter create --platforms=web --org br.com.ad3ciadseta --project-name nova_jerusalem .
+          flutter create --no-pub --platforms=web --org br.com.ad3ciadseta --project-name nova_jerusalem .
           python3 ci/personalizar.py
 
-      - name: Baixar pacotes
-        run: flutter pub get
+      - name: Baixar pacotes (versões travadas pelo pubspec.lock, se existir)
+        run: |
+          if [ "$LOCK_NO_REPO" = "1" ]; then
+            flutter pub get --enforce-lockfile
+          else
+            flutter pub get
+          fi
+
+      - name: Conferir versões (falha se mudar versão major)
+        run: python3 ci/verificar_lock.py /tmp/pubspec.lock.ref pubspec.lock
+
+      - name: Guardar pubspec.lock gerado
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: pubspec-lock
+          path: pubspec.lock
+          retention-days: 30
 
       - name: Gerar ícones
         run: dart run flutter_launcher_icons
 
-      # 1) SITE primeiro (é o produto principal agora)
       - name: Gerar site (web app)
         run: flutter build web --release --build-number=${{ github.run_number }}
 
+      # Cabeçalhos de segurança (CSP etc.) + conferência: nenhum script embutido sem hash
       - name: Cabeçalhos de segurança do site
-        run: cp ci/_headers build/web/_headers
-
-      - name: Publicar site no Cloudflare Pages
-        if: env.CLOUDFLARE_API_TOKEN != ''
         run: |
-          npx --yes wrangler@3 pages project create "$PROJETO_CLOUDFLARE" --production-branch=main || true
-          npx --yes wrangler@3 pages deploy build/web --project-name="$PROJETO_CLOUDFLARE" --branch=main --commit-dirty=true
+          cp ci/_headers build/web/_headers
+          python3 ci/personalizar.py --csp build/web
 
-      # Site pronto (base "/") no ramo "site". O Cloudflare Pages fica ligado a esse ramo
-      # pelo próprio painel do Cloudflare (sem chaves secretas) e publica sozinho a cada versão.
-      - name: Enviar site pronto para o ramo "site" (Cloudflare Pages)
+      - name: Guardar site gerado
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: site
+          path: build/web
+          retention-days: 7
+          if-no-files-found: error
+
+  # ------------------------------------------------------------------
+  # 3) Publicar no ramo "site" (Cloudflare Pages) + cópia em Releases — só na main
+  # ------------------------------------------------------------------
+  publicar-site:
+    name: Publicar no ramo site (Cloudflare Pages)
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write   # único passo que escreve no repositório
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: site
+          path: site_pronto
+
+      # Commit NOVO por cima do ramo "site" (sem force push: o ramo pode ter proteção contra force push).
+      # O token é usado só aqui, num cabeçalho temporário (não fica salvo em nenhum arquivo nem na URL).
+      - name: Enviar site pronto para o ramo "site"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ github.run_number }}
+          COMMIT: ${{ github.sha }}
         run: |
-          rm -rf /tmp/ramo_site && cp -r build/web /tmp/ramo_site
-          cd /tmp/ramo_site
+          AUTH="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$AUTH"
+          GITAUTH=(-c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH")
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}.git"
+          rm -rf /tmp/ramo_site && mkdir /tmp/ramo_site && cd /tmp/ramo_site
           git init -q -b site
           git config user.name "robo-publicacao"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git "${GITAUTH[@]}" fetch -q --depth 1 "$REPO_URL" site; then
+            git reset -q --soft FETCH_HEAD
+          fi
+          git rm -rq --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -R "$GITHUB_WORKSPACE/site_pronto/." .
           git add -A
-          git commit -qm "Site versão ${{ github.run_number }} (${{ github.sha }})"
-          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site
-
-      # Cópia do site para o GitHub Pages (endereço: https://<usuario>.github.io/<repositorio>/)
-      - name: Preparar site para o GitHub Pages
-        run: |
-          rm -rf site_pages && cp -r build/web site_pages
-          sed -i "s#<base href=\"/\">#<base href=\"/${{ github.event.repository.name }}/\">#" site_pages/index.html
-          grep -o '<base href="[^"]*">' site_pages/index.html
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site_pages
+          git commit -qm "Site versão ${VERSAO} (${COMMIT})" --allow-empty
+          git "${GITAUTH[@]}" push -q "$REPO_URL" HEAD:refs/heads/site
 
       - name: Preparar arquivos da versão
-        run: (cd build/web && zip -qr ../../site-web.zip .)
+        run: (cd site_pronto && zip -qr ../site-web.zip .)
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: versao-${{ github.run_number }}
           name: Versão ${{ github.run_number }}
@@ -96,13 +208,39 @@ jobs:
           make_latest: true
           fail_on_unmatched_files: false
 
-  # Publica o site no GitHub Pages (roda depois do job acima)
+  # ------------------------------------------------------------------
+  # 4) GitHub Pages (endereço antigo): só uma página de redirecionamento, NUNCA o app
+  # ------------------------------------------------------------------
   pages:
-    needs: publicar
-    runs-on: ubuntu-latest
+    name: GitHub Pages (redirecionamento)
+    needs: publicar-site
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: ci/redirecionamento
+
+      - name: Conferir que é só o redirecionamento
+        run: |
+          ls -la ci/redirecionamento
+          grep -q 'https://nova-jerusalem.pages.dev' ci/redirecionamento/index.html
+          grep -q 'https://nova-jerusalem.pages.dev' ci/redirecionamento/404.html
+          APP=$(find ci/redirecionamento -iname 'main.dart.js' -o -iname 'flutter_bootstrap.js' -o -iname 'canvaskit*')
+          [ -z "$APP" ] || { echo "::error::o app não pode ir para o GitHub Pages: $APP"; exit 1; }
+
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        with:
+          path: ci/redirecionamento
+
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

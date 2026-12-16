@@ -21,5 +21,10 @@ class Config {
   // Fuso horário da igreja em horas em relação ao UTC (Brasília = -3). Usado em lib/util/tempo.dart
   static const fusoHorasUtc = -3;
 
+  // 3) Cloudflare Turnstile ("não sou robô") — chave PÚBLICA do site (Site Key), não a secreta.
+  //    Cloudflare > Turnstile > Add widget (domínio nova-jerusalem.pages.dev) > copie a "Site Key".
+  //    Vazio = desligado. A chave SECRETA vai só no painel do Supabase/Edge Function, nunca aqui.
+  static const turnstileSiteKey = '';
+
   static bool get configurado => supabaseUrl.startsWith('https://');
 }
