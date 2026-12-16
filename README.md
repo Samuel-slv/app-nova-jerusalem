@@ -1,6 +1,9 @@
 # App AD3 CIADSETA · Congregação Nova Jerusalém
 
-App Android (APK) + site/PWA para iPhone, feito em Flutter com Supabase e Cloudflare Pages.
+Site instalável (PWA) feito em Flutter, com banco no Supabase.
+
+**Endereço oficial:** https://nova-jerusalem.pages.dev (Cloudflare Pages, publica sozinho a partir do ramo `site`).
+Cópia secundária: https://samuel-slv.github.io/app-nova-jerusalem/ (GitHub Pages).
 
 ## Telas
 - Horário dos Cultos
