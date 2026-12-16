@@ -5,6 +5,7 @@ import '../models.dart';
 import '../services/ao_vivo.dart';
 import '../services/auth.dart';
 import '../services/db.dart';
+import '../services/recorrencia_db.dart';
 import '../theme.dart';
 import '../util/tempo.dart';
 import '../widgets/comum.dart';
@@ -50,6 +51,10 @@ class _AgendaScreenState extends State<AgendaScreen> {
   @override
   void initState() {
     super.initState();
+    if (_podeGerenciar) {
+      // Liderança: completa a agenda com as programações recorrentes (sem duplicar) antes de mostrar
+      RecorrenciaDb.gerar().catchError((_) => 0).whenComplete(() => _carregar(silencioso: true));
+    }
     _carregar();
     _aoVivo = AoVivo(['eventos', 'categorias'], () => _carregar(silencioso: true));
   }

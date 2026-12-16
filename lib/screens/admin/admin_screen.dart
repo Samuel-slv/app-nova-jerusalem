@@ -8,9 +8,11 @@ import '../horarios_screen.dart';
 import '../ministerios_screen.dart';
 import 'categorias_admin.dart';
 import 'config_admin.dart';
+import 'cultos_semana_admin.dart';
 import 'equipe_admin.dart';
 import 'pedidos_admin.dart';
 import 'pix_admin.dart';
+import 'recorrencias_admin.dart';
 
 /// Área da Liderança: o centro de gerenciamento do site.
 /// Tudo o que é cadastrado aqui aparece sozinho na parte pública (membros só consultam).
@@ -66,7 +68,11 @@ class AdminScreen extends StatelessWidget {
             const Secao('Programação'),
             item(Icons.calendar_month, 'Agenda e eventos', 'Novo evento, editar e excluir — aparece na agenda e nos destaques',
                 () => abrir(const AgendaScreen(gerenciar: true))),
-            item(Icons.access_time, 'Horários dos cultos', 'Cultos fixos da semana',
+            item(Icons.church_outlined, 'Cultos da semana', 'Publicar e confirmar a programação da semana',
+                () => abrir(const CultosSemanaAdmin())),
+            item(Icons.event_repeat, 'Programações recorrentes', 'Agenda automática: semanal, quinzenal, 1º domingo...',
+                () => abrir(const RecorrenciasAdmin())),
+            item(Icons.access_time, 'Horários dos cultos', 'Quadro fixo de horários da semana',
                 () => abrir(const HorariosScreen(gerenciar: true))),
             item(Icons.palette_outlined, 'Tipos de evento e cores', 'Culto geral, ceia, senhoras, jovens...',
                 () => abrir(const CategoriasAdmin())),
@@ -79,7 +85,7 @@ class AdminScreen extends StatelessWidget {
             const Secao('Igreja'),
             item(Icons.groups_outlined, 'Ministérios', 'Cadastrar, editar e excluir',
                 () => abrir(const MinisteriosScreen(gerenciar: true))),
-            item(Icons.church_outlined, 'Dados da igreja', 'Endereço, contatos, redes sociais, dados legais e mural',
+            item(Icons.info_outline, 'Dados da igreja', 'Endereço, contatos, redes sociais, dados legais e mural',
                 () => abrir(const ConfigAdmin())),
             const Secao('Acesso'),
             item(Icons.verified_user_outlined, 'Lista de acesso', 'Quem pode entrar nesta área',
