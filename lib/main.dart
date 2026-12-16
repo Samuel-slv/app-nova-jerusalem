@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
+import 'screens/admin/nova_senha_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/legal_screen.dart';
 import 'services/auth.dart';
@@ -27,6 +28,30 @@ Future<void> main() async {
     await Auth.verificar();
   }
   runApp(const App());
+  if (Config.configurado) _ouvirRedefinicaoDeSenha();
+}
+
+/// Navegação de fora das telas (link de "redefinir senha" que chega por e-mail)
+final navegador = GlobalKey<NavigatorState>();
+bool _telaNovaSenhaAberta = false;
+
+void _abrirNovaSenha() {
+  if (_telaNovaSenhaAberta) return;
+  _telaNovaSenhaAberta = true;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    navegador.currentState
+        ?.push(MaterialPageRoute(builder: (_) => const NovaSenhaScreen()))
+        .whenComplete(() => _telaNovaSenhaAberta = false);
+  });
+}
+
+void _ouvirRedefinicaoDeSenha() {
+  final auth = Supabase.instance.client.auth;
+  auth.onAuthStateChange.listen((s) {
+    if (s.event == AuthChangeEvent.passwordRecovery) _abrirNovaSenha();
+  });
+  // garantia: voltou do link do e-mail (?redefinir=1) já com a sessão do link
+  if (Auth.veioDoLinkDeRedefinicao && auth.currentSession != null) _abrirNovaSenha();
 }
 
 class App extends StatelessWidget {
@@ -35,6 +60,7 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navegador,
       title: Config.nomeCurto,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),

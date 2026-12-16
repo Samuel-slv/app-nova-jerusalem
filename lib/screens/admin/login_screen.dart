@@ -73,6 +73,38 @@ class _LoginScreenState extends State<LoginScreen> {
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const AdminScreen()));
   }
 
+  Future<void> _esqueci() async {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() => _erro = 'Digite o seu e-mail acima e toque de novo em "Esqueci minha senha".');
+      return;
+    }
+    setState(() {
+      _carregando = true;
+      _erro = null;
+    });
+    final erro = await Auth.enviarRedefinicao(email);
+    if (!mounted) return;
+    setState(() => _carregando = false);
+    if (erro != null) {
+      setState(() => _erro = erro);
+      return;
+    }
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.mark_email_read_outlined, color: Cores.azul, size: 36),
+        title: const Text('Confira o seu e-mail'),
+        content: Text(
+          'Se $email tiver acesso à Área da Liderança, enviamos um link para criar uma senha nova.\n\n'
+          'Abra o e-mail neste mesmo aparelho e toque em "Criar nova senha". '
+          'O link vale por 1 hora. Se não chegar, confira a caixa de spam.',
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendi'))],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -184,12 +216,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                   : Text(_primeiroAcesso ? 'Criar senha e entrar' : 'Entrar'),
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'Esqueceu a senha? Peça ao responsável pelo app para redefinir no Supabase.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.black54, fontSize: 13),
-            ),
+            if (!_primeiroAcesso) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: _carregando ? null : _esqueci,
+                icon: const Icon(Icons.lock_reset),
+                label: const Text('Esqueci minha senha'),
+              ),
+            ],
           ],
           ),
           ),

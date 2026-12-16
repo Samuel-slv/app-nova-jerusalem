@@ -123,6 +123,55 @@ class Auth {
     return null;
   }
 
+  /// "Esqueci minha senha": o Supabase manda um e-mail com o link para criar uma senha nova.
+  /// O link volta para este mesmo site com ?redefinir=1 (endereço liberado no Supabase).
+  static Future<String?> enviarRedefinicao(String email) async {
+    final base = Uri.base;
+    final volta = Uri(scheme: base.scheme, host: base.host, port: base.hasPort ? base.port : null,
+            path: base.path, queryParameters: {'redefinir': '1'})
+        .toString();
+    try {
+      await _c.auth.resetPasswordForEmail(email.trim().toLowerCase(), redirectTo: volta);
+      return null;
+    } on AuthException catch (e) {
+      final m = e.message.toLowerCase();
+      if (m.contains('rate') || m.contains('limit') || e.statusCode == '429') {
+        return 'Muitos pedidos seguidos. Espere alguns minutos e tente de novo.';
+      }
+      if (m.contains('not authorized')) {
+        return 'O envio de e-mails ainda não está liberado para este endereço. '
+            'Fale com o administrador principal.';
+      }
+      return 'Não foi possível enviar o e-mail. (${e.message})';
+    } catch (e) {
+      return 'Não foi possível enviar o e-mail. Verifique a internet.';
+    }
+  }
+
+  /// Chegou pelo link do e-mail de redefinição?
+  static bool get veioDoLinkDeRedefinicao =>
+      Uri.base.queryParameters['redefinir'] == '1' && Uri.base.queryParameters.containsKey('code');
+
+  static Future<String?> salvarNovaSenha(String senha) async {
+    try {
+      await _c.auth.updateUser(UserAttributes(password: senha));
+    } on AuthException catch (e) {
+      final m = e.message.toLowerCase();
+      if (m.contains('different') || m.contains('same')) return 'A senha nova precisa ser diferente da antiga.';
+      if (m.contains('weak') || m.contains('password')) {
+        return 'Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.';
+      }
+      if (m.contains('session') || m.contains('jwt') || m.contains('expired')) {
+        return 'O link venceu. Peça um novo em "Esqueci minha senha".';
+      }
+      return e.message;
+    } catch (e) {
+      return 'Não foi possível salvar a senha. Verifique a internet.';
+    }
+    await verificar();
+    return null;
+  }
+
   static Future<void> sair() async {
     try {
       await _c.auth.signOut();
