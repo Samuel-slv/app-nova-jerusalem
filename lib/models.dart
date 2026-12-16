@@ -79,6 +79,18 @@ class Evento {
   final String? local;
   final String? descricao;
 
+  /// Culto da programação semanal (aparece em "Cultos desta semana")
+  final bool ehCulto;
+
+  /// Pastor/liderança confirmou este culto para a semana
+  final bool confirmado;
+
+  /// Veio de uma programação recorrente (null = cadastrado à mão)
+  final int? recorrenciaId;
+
+  /// Foi editado individualmente; a regra recorrente não sobrescreve mais
+  final bool personalizado;
+
   const Evento({
     required this.id,
     required this.titulo,
@@ -88,6 +100,10 @@ class Evento {
     this.horaFim,
     this.local,
     this.descricao,
+    this.ehCulto = false,
+    this.confirmado = false,
+    this.recorrenciaId,
+    this.personalizado = false,
   });
 
   factory Evento.fromMap(Map<String, dynamic> m) {
@@ -101,8 +117,29 @@ class Evento {
       horaFim: m['hora_fim'] as String?,
       local: m['local'] as String?,
       descricao: m['descricao'] as String?,
+      ehCulto: (m['eh_culto'] ?? false) as bool,
+      confirmado: (m['confirmado'] ?? false) as bool,
+      recorrenciaId: (m['recorrencia_id'] as num?)?.toInt(),
+      personalizado: (m['personalizado'] ?? false) as bool,
     );
   }
+
+  /// Data e hora de início (relógio da igreja). Sem horário = início do dia.
+  DateTime get inicio {
+    final t = horaDeTexto(horaInicio);
+    return DateTime(data.year, data.month, data.day, t?.hour ?? 0, t?.minute ?? 0);
+  }
+
+  /// Quando o evento termina: hora de fim; sem fim, início + 2h; sem horário, fim do dia.
+  DateTime get termino {
+    final f = horaDeTexto(horaFim);
+    if (f != null) return DateTime(data.year, data.month, data.day, f.hour, f.minute);
+    if (horaInicio == null) return DateTime(data.year, data.month, data.day, 23, 59);
+    return inicio.add(const Duration(hours: 2));
+  }
+
+  /// Já aconteceu (terminou) em relação a [agora] (use agoraIgreja()).
+  bool jaPassou(DateTime agora) => termino.isBefore(agora);
 
   String get horario {
     if (horaInicio == null) return 'Dia todo';

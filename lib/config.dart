@@ -18,5 +18,8 @@ class Config {
   // Data da versão da Política de Privacidade e dos Termos (mude quando alterar o texto)
   static const versaoPolitica = '15/12/2026 (rev. 2)';
 
+  // Fuso horário da igreja em horas em relação ao UTC (Brasília = -3). Usado em lib/util/tempo.dart
+  static const fusoHorasUtc = -3;
+
   static bool get configurado => supabaseUrl.startsWith('https://');
 }

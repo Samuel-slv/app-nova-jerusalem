@@ -160,6 +160,11 @@ create table if not exists public.eventos (
   criado_em    timestamptz not null default now()
 );
 create index if not exists eventos_data_idx on public.eventos (data);
+-- Programação semanal e recorrência (contrato compartilhado — ver supabase/migracoes/README.md)
+alter table public.eventos add column if not exists eh_culto       boolean not null default false;
+alter table public.eventos add column if not exists confirmado     boolean not null default false;
+alter table public.eventos add column if not exists recorrencia_id bigint;
+alter table public.eventos add column if not exists personalizado  boolean not null default false;
 
 -- ---------- HORÁRIO DOS CULTOS (semana) ----------
 create table if not exists public.horarios (
