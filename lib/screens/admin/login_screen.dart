@@ -4,6 +4,7 @@ import '../../services/auth.dart';
 import '../../theme.dart';
 import '../../widgets/comum.dart';
 import 'admin_screen.dart';
+import 'mfa_screen.dart';
 
 /// Entrada da Área da Liderança.
 /// "Entrar": quem já tem senha.  "Primeiro acesso": quem foi incluído na lista e ainda não criou senha.
@@ -27,6 +28,13 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _erro;
 
   @override
+  void initState() {
+    super.initState();
+    // Já está logado (ex.: falta o código do autenticador, ou veio da tela de senha nova): continua
+    if (Auth.logado) WidgetsBinding.instance.addPostFrameCallback((_) => _aposLogin());
+  }
+
+  @override
   void dispose() {
     _email.dispose();
     _senha.dispose();
@@ -45,17 +53,20 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _erro = 'Digite um e-mail válido.');
       return;
     }
-    if (_primeiroAcesso && senha.length < 8) {
-      setState(() => _erro = 'A senha precisa ter pelo menos 8 caracteres.');
-      return;
-    }
     if (senha.isEmpty) {
       setState(() => _erro = 'Digite a senha.');
       return;
     }
-    if (_primeiroAcesso && senha != _senha2.text) {
-      setState(() => _erro = 'As duas senhas não são iguais.');
-      return;
+    if (_primeiroAcesso) {
+      final regra = Auth.validarSenhaNova(senha);
+      if (regra != null) {
+        setState(() => _erro = regra);
+        return;
+      }
+      if (senha != _senha2.text) {
+        setState(() => _erro = 'As duas senhas não são iguais.');
+        return;
+      }
     }
     setState(() {
       _carregando = true;
@@ -70,7 +81,58 @@ class _LoginScreenState extends State<LoginScreen> {
       });
       return;
     }
-    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const AdminScreen()));
+    await _aposLogin();
+  }
+
+  void _falhou(String msg) {
+    if (!mounted) return;
+    setState(() {
+      _carregando = false;
+      _erro = msg;
+    });
+  }
+
+  /// Depois da senha: código do autenticador / cadastro do autenticador / painel
+  Future<void> _aposLogin() async {
+    if (!mounted) return;
+    setState(() {
+      _carregando = true;
+      _erro = null;
+    });
+    final passo = await Auth.proximoPasso();
+    if (!mounted) return;
+
+    if (passo == PassoAcesso.painel) {
+      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const AdminScreen()));
+      return;
+    }
+    if (passo == PassoAcesso.codigoMfa) {
+      final ok = await Navigator.push<bool>(
+          context, MaterialPageRoute(builder: (_) => const MfaScreen(modo: ModoMfa.verificar)));
+      if (!mounted) return;
+      if (ok == true) return _aposLogin();
+      await Auth.sair();
+      _falhou('Para entrar, digite o código do app autenticador.');
+      return;
+    }
+    if (passo == PassoAcesso.cadastrarMfa || passo == PassoAcesso.oferecerMfa) {
+      final obrigatorio = passo == PassoAcesso.cadastrarMfa;
+      final ok = await Navigator.push<bool>(context,
+          MaterialPageRoute(builder: (_) => MfaScreen(modo: ModoMfa.cadastrar, obrigatorio: obrigatorio)));
+      if (!mounted) return;
+      if (ok == true) return _aposLogin();
+      if (!obrigatorio && Auth.isAdmin.value) {
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const AdminScreen()));
+        return;
+      }
+      await Auth.sair();
+      _falhou('A liderança exige a verificação em 2 etapas. Entre de novo e cadastre o app autenticador.');
+      return;
+    }
+    await Auth.sair();
+    _falhou(passo == PassoAcesso.erro
+        ? 'Não foi possível conferir o seu acesso. Verifique a internet e tente de novo.'
+        : 'Acesso não liberado. Se você recebeu um código de convite, use "Primeiro acesso".');
   }
 
   Future<void> _esqueci() async {
@@ -121,7 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 8),
             Text(
               _primeiroAcesso
-                  ? 'Primeiro acesso: crie sua senha e digite o código de convite que o pastor enviou.'
+                  ? 'Primeiro acesso: crie sua senha e digite o código de convite que o administrador principal enviou.'
                   : 'Acesso restrito ao pastor e à liderança.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.black54),
@@ -160,7 +222,7 @@ class _LoginScreenState extends State<LoginScreen> {
               autofillHints: [_primeiroAcesso ? AutofillHints.newPassword : AutofillHints.password],
               textInputAction: _primeiroAcesso ? TextInputAction.next : TextInputAction.done,
               decoration: InputDecoration(
-                labelText: _primeiroAcesso ? 'Crie uma senha (mín. 8 caracteres)' : 'Senha',
+                labelText: _primeiroAcesso ? 'Crie uma senha (mín. 12, com letras e números)' : 'Senha',
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
                   tooltip: _verSenha ? 'Esconder senha' : 'Mostrar senha',
@@ -199,7 +261,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 autocorrect: false,
                 decoration: const InputDecoration(
                   labelText: 'Código de convite',
-                  helperText: 'O primeiro administrador pode deixar em branco.',
+                  hintText: 'XXXX-XXXX-XXXX',
+                  helperText: 'Primeiro administrador do app: deixe em branco (o acesso é liberado pelo banco).',
+                  helperMaxLines: 2,
                   prefixIcon: Icon(Icons.vpn_key_outlined),
                 ),
                 onSubmitted: (_) => _continuar(),
