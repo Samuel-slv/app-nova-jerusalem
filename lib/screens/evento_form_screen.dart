@@ -11,7 +11,16 @@ class EventoFormScreen extends StatefulWidget {
   final List<Categoria> categorias;
   final DateTime dataInicial;
   final Evento? evento;
-  const EventoFormScreen({super.key, required this.categorias, required this.dataInicial, this.evento});
+
+  /// Já abrir marcado como "culto da programação semanal" (ex.: tela Cultos da semana)
+  final bool cultoInicial;
+  const EventoFormScreen({
+    super.key,
+    required this.categorias,
+    required this.dataInicial,
+    this.evento,
+    this.cultoInicial = false,
+  });
 
   @override
   State<EventoFormScreen> createState() => _EventoFormScreenState();
@@ -26,6 +35,7 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
   String? _inicio;
   String? _fim;
   bool _diaTodo = false;
+  bool _ehCulto = false;
   String _repetir = 'nao'; // nao | semanal | mensal
   int _vezes = 4;
   bool _salvando = false;
@@ -45,7 +55,10 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
     _inicio = e == null ? '19:00' : e.horaInicio;
     _fim = e?.horaFim;
     _diaTodo = e != null && e.horaInicio == null;
+    _ehCulto = e?.ehCulto ?? widget.cultoInicial;
   }
+
+  bool get _veioDeRecorrencia => widget.evento?.recorrenciaId != null;
 
   @override
   void dispose() {
@@ -96,11 +109,16 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
           'hora_fim': _diaTodo ? null : _fim,
           'local': vazioNull(_local.text),
           'descricao': vazioNull(_descricao.text),
+          'eh_culto': _ehCulto,
         };
 
     try {
       if (_editando) {
-        await Db.atualizar('eventos', widget.evento!.id, dados(_data));
+        await Db.atualizar('eventos', widget.evento!.id, {
+          ...dados(_data),
+          // edição individual de um culto gerado por recorrência: a regra não sobrescreve mais este dia
+          if (_veioDeRecorrencia) 'personalizado': true,
+        });
       } else {
         final n = _repetir == 'nao' ? 1 : _vezes;
         await Db.inserirVarios('eventos', [for (var i = 0; i < n; i++) dados(_dataRepetida(i))]);
@@ -150,6 +168,24 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
                 ),
               ]),
             ),
+            if (_veioDeRecorrencia)
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFF4FB),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Cores.azul.withValues(alpha: 0.25)),
+                ),
+                child: const Row(children: [
+                  Icon(Icons.autorenew, size: 18, color: Cores.azul),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text('Este culto veio de uma programação recorrente; a edição vale só para este dia.',
+                        style: TextStyle(fontSize: 13, color: Cores.azul)),
+                  ),
+                ]),
+              ),
             DropdownButtonFormField<int>(
               value: _categoriaId,
               isExpanded: true,
@@ -174,6 +210,14 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
                 labelText: 'Título (opcional)',
                 hintText: 'Se ficar vazio, usa o nome do tipo',
               ),
+            ),
+            const SizedBox(height: 6),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _ehCulto,
+              onChanged: (v) => setState(() => _ehCulto = v),
+              title: const Text('É culto da programação semanal'),
+              subtitle: const Text('Aparece em "Cultos desta semana" na página de eventos.'),
             ),
             const SizedBox(height: 14),
             Card(
