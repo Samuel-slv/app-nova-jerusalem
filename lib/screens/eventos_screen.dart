@@ -168,7 +168,10 @@ class _EventosScreenState extends State<EventosScreen> {
   // ------------------------------------------------------------------ mês
   Widget _abaMes(DateTime mes) {
     final agora = agoraIgreja();
-    final doMes = _eventos!.where((e) => e.data.year == mes.year && e.data.month == mes.month).toList()
+    // os cultos semanais da congregação ficam na aba "Cultos desta semana" e no Horário dos Cultos
+    final doMes = _eventos!
+        .where((e) => !e.cultoLocal && e.data.year == mes.year && e.data.month == mes.month)
+        .toList()
       ..sort((a, b) => a.inicio.compareTo(b.inicio));
     final futuros = doMes.where((e) => !e.jaPassou(agora)).toList();
     final passados = doMes.where((e) => e.jaPassou(agora)).toList();

@@ -28,8 +28,8 @@ class EventoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cor = categoria?.color ?? Colors.grey;
     final semHora = evento.horaInicio == null;
-    final hora = semHora ? 'Dia' : horaBonita(evento.horaInicio);
-    final sub = semHora ? 'todo' : (evento.horaFim != null ? 'até ${horaBonita(evento.horaFim)}' : '');
+    final hora = semHora ? (evento.horarioAConfirmar ? 'Hora' : 'Dia') : horaBonita(evento.horaInicio);
+    final sub = semHora ? (evento.horarioAConfirmar ? 'a confirmar' : 'todo') : (evento.horaFim != null ? 'até ${horaBonita(evento.horaFim)}' : '');
     final dataTxt = mostrarData ? DateFormat("EEE, dd/MM", 'pt_BR').format(evento.data).replaceAll('.', '') : null;
     final secundaria = [
       if (categoria != null && categoria!.nome != evento.titulo) categoria!.nome,
@@ -184,8 +184,8 @@ class EventoDetalhes extends StatelessWidget {
           if (categoria != null)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: cor.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(20)),
-              child: Text(categoria!.nome, style: TextStyle(color: cor, fontWeight: FontWeight.w700, fontSize: 12)),
+              decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(20)),
+              child: Text(categoria!.nome, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
             ),
           const SizedBox(height: 10),
           Text(evento.titulo, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),

@@ -146,7 +146,15 @@ class Evento {
   /// Já aconteceu (terminou) em relação a [agora] (use agoraIgreja()).
   bool jaPassou(DateTime agora) => termino.isBefore(agora);
 
+  /// Culto semanal da congregação (veio da programação recorrente): aparece no Horário dos Cultos,
+  /// em "Cultos desta semana" e na agenda, mas não nas listas de eventos.
+  bool get cultoLocal => ehCulto && recorrenciaId != null;
+
+  /// Sem horário porque ainda será definido (a descrição começa com "Horário a confirmar")
+  bool get horarioAConfirmar => horaInicio == null && (descricao ?? '').startsWith('Horário a confirmar');
+
   String get horario {
+    if (horarioAConfirmar) return 'Horário a confirmar';
     if (horaInicio == null) return 'Dia todo';
     if (horaFim == null) return horaBonita(horaInicio);
     return '${horaBonita(horaInicio)} às ${horaBonita(horaFim)}';

@@ -83,7 +83,13 @@ class _EventosDestaqueState extends State<EventosDestaque> {
     }
     final agora = agoraIgreja();
     final hoje = hojeIgreja();
-    final proximos = _eventos!.where((e) => !e.jaPassou(agora)).take(widget.limite).toList();
+    // Sem os cultos semanais da congregação (ficam no Horário dos Cultos) e só a próxima data de
+    // cada programação (ex.: a Campanha de Oração, que é diária, não ocupa a lista inteira)
+    final vistos = <String>{};
+    final proximos = _eventos!
+        .where((e) => !e.cultoLocal && !e.jaPassou(agora) && vistos.add(e.titulo))
+        .take(widget.limite)
+        .toList();
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
