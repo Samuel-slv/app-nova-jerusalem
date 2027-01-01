@@ -17,11 +17,28 @@ import 'recorrencias_admin.dart';
 
 /// Área da Liderança: o centro de gerenciamento do site.
 /// Tudo o que é cadastrado aqui aparece sozinho na parte pública (membros só consultam).
-class AdminScreen extends StatelessWidget {
+/// Cada administrador vê só as abas que o principal liberou (o banco também bloqueia).
+class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});
+  @override
+  State<AdminScreen> createState() => _AdminScreenState();
+}
+
+class _AdminScreenState extends State<AdminScreen> {
+  @override
+  void initState() {
+    super.initState();
+    Auth.atualizarPermissoes();
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder(valueListenable: Auth.permissoes, builder: (context, _, __) => _painel(context));
+
+  Widget _painel(BuildContext context) {
+    final agenda = Auth.pode('agenda'), horarios = Auth.pode('horarios');
+    final ministerios = Auth.pode('ministerios'), igreja = Auth.pode('igreja');
+    final nenhuma = !const ['agenda', 'horarios', 'pix', 'ministerios', 'igreja', 'pedidos'].any(Auth.pode);
     void abrir(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
 
     Widget item(IconData i, String t, String s, VoidCallback onTap, {Color? cor}) => Card(
@@ -81,30 +98,32 @@ class AdminScreen extends StatelessWidget {
                 ),
               ]),
             ),
-            const CartaoAgenda2027(),
+            if (agenda && horarios) const CartaoAgenda2027(),
+            if (nenhuma)
+              const Vazio(texto: 'Nenhuma aba liberada para você ainda. Fale com o administrador.', icone: Icons.lock_outline),
             const Secao('Programação'),
-            item(Icons.calendar_month, 'Agenda e eventos', 'Novo evento, editar e excluir — aparece na agenda e nos destaques',
+            if (agenda) item(Icons.calendar_month, 'Agenda e eventos', 'Novo evento, editar e excluir — aparece na agenda e nos destaques',
                 () => abrir(const AgendaScreen(gerenciar: true))),
             item(Icons.person_add_alt_1, 'Novos administradores', 'Só o administrador principal',
                 () => abrirNovosAdministradores(context), cor: const Color(0xFF8A6A00)),
-            item(Icons.church_outlined, 'Eventos da semana', 'Conferir, ajustar e confirmar a programação da semana',
+            if (agenda) item(Icons.church_outlined, 'Eventos da semana', 'Conferir, ajustar e confirmar a programação da semana',
                 () => abrir(const CultosSemanaAdmin())),
-            item(Icons.event_repeat, 'Programações recorrentes', 'Agenda automática: semanal, quinzenal, 1º domingo...',
+            if (agenda) item(Icons.event_repeat, 'Programações recorrentes', 'Agenda automática: semanal, quinzenal, 1º domingo...',
                 () => abrir(const RecorrenciasAdmin())),
-            item(Icons.access_time, 'Horários dos cultos', 'Quadro fixo de horários da semana',
+            if (horarios) item(Icons.access_time, 'Horários dos cultos', 'Quadro fixo de horários da semana',
                 () => abrir(const HorariosScreen(gerenciar: true))),
-            item(Icons.palette_outlined, 'Tipos de evento e cores', 'Culto geral, ceia, senhoras, jovens...',
+            if (agenda) item(Icons.palette_outlined, 'Tipos de evento e cores', 'Culto geral, ceia, senhoras, jovens...',
                 () => abrir(const CategoriasAdmin())),
-            const Secao('Ofertas'),
-            item(Icons.qr_code_2, 'Ofertas (PIX)', 'QR Code, chave PIX, titular e orientação',
+            if (Auth.pode('pix')) const Secao('Ofertas'),
+            if (Auth.pode('pix')) item(Icons.qr_code_2, 'Ofertas (PIX)', 'QR Code, chave PIX, titular e orientação',
                 () => abrir(const PixAdmin()), cor: const Color(0xFF15803D)),
-            const Secao('Cuidado pastoral'),
-            item(Icons.front_hand_outlined, 'Pedidos de oração', 'Abertos e encerrados, contatos e mural',
+            if (Auth.pode('pedidos')) const Secao('Cuidado pastoral'),
+            if (Auth.pode('pedidos')) item(Icons.front_hand_outlined, 'Pedidos de oração', 'Abertos e encerrados, contatos e mural',
                 () => abrir(const PedidosAdmin()), cor: const Color(0xFFC62828)),
-            const Secao('Igreja'),
-            item(Icons.groups_outlined, 'Ministérios', 'Cadastrar, editar e excluir',
+            if (ministerios || igreja) const Secao('Igreja'),
+            if (ministerios) item(Icons.groups_outlined, 'Ministérios', 'Cadastrar, editar e excluir',
                 () => abrir(const MinisteriosScreen(gerenciar: true))),
-            item(Icons.info_outline, 'Dados da igreja', 'Endereço, contatos, redes sociais, dados legais e mural',
+            if (igreja) item(Icons.info_outline, 'Dados da igreja', 'Endereço, contatos, redes sociais, dados legais e mural',
                 () => abrir(const ConfigAdmin())),
             const Secao('Privacidade'),
             item(Icons.privacy_tip_outlined, 'Privacidade e termos', 'O que o site informa às pessoas (LGPD)',

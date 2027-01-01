@@ -174,9 +174,21 @@ class Db {
   }
 
   /// Cria um administrador e devolve o nome de usuário (ex.: carol.cruz).
-  static Future<String> criarUsuario(String nome, String senha, bool trocar, String minhaSenha) async =>
-      await c.rpc('criar_usuario',
-              params: {'p_nome': nome, 'p_senha': senha, 'p_trocar': trocar, 'p_minha_senha': minhaSenha}) as String;
+  static Future<String> criarUsuario(
+          String nome, String senha, bool trocar, List<String> permissoes, String minhaSenha) async =>
+      await c.rpc('criar_usuario', params: {
+        'p_nome': nome,
+        'p_senha': senha,
+        'p_trocar': trocar,
+        'p_permissoes': permissoes,
+        'p_minha_senha': minhaSenha,
+      }) as String;
+
+  /// Abas em que a pessoa pode mexer
+  static Future<void> mudarPermissoes(String login, List<String> permissoes, String minhaSenha) async {
+    await c.rpc('mudar_permissoes',
+        params: {'p_login': login, 'p_permissoes': permissoes, 'p_minha_senha': minhaSenha});
+  }
 
   static Future<void> trocarSenhaUsuario(String usuario, String senha, bool trocar, String minhaSenha) async {
     await c.rpc('trocar_senha_usuario',

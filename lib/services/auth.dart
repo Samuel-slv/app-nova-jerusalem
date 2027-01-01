@@ -9,6 +9,23 @@ class Auth {
 
   /// Administrador principal: o único que gerencia a Lista de acesso
   static final isPrincipal = ValueNotifier<bool>(false);
+
+  /// Abas liberadas para quem entrou. null = o banco ainda não tem permissões por aba (pode todas).
+  static final permissoes = ValueNotifier<Set<String>?>(null);
+
+  /// Pode mexer nesta aba? Áreas: agenda, horarios, pix, ministerios, igreja, pedidos (o banco confere também)
+  static bool pode(String area) => isPrincipal.value || (permissoes.value?.contains(area) ?? true);
+
+  /// Busca as permissões de novo (o principal pode ter mudado); sem internet, mantém as que já tinha.
+  static Future<void> atualizarPermissoes() async {
+    try {
+      final r = await _c.rpc('minhas_permissoes').timeout(const Duration(seconds: 8));
+      permissoes.value = Set<String>.from(r as List);
+    } on PostgrestException catch (e) {
+      if (e.code == 'PGRST202') permissoes.value = null;
+    } catch (_) {}
+  }
+
   static SupabaseClient get _c => Supabase.instance.client;
 
   static String? get emailAtual => _c.auth.currentUser?.email;
@@ -25,6 +42,10 @@ class Auth {
       isAdmin.value = r == true;
       final p = isAdmin.value ? await _c.rpc('is_principal').timeout(const Duration(seconds: 8)) : false;
       isPrincipal.value = p == true;
+      if (isAdmin.value) {
+        permissoes.value = const {}; // até o banco responder, nada além do que for confirmado
+        await atualizarPermissoes();
+      }
     } catch (_) {
       isAdmin.value = false;
       isPrincipal.value = false;

@@ -45,7 +45,7 @@ Future<void> _mostrarInstalacao(BuildContext context) async {
           title: const Text('Falta um passo no Supabase'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('É uma vez só. Faça no computador, se puder.'),
+              const Text('Rode o comando mais novo para liberar esta opção. Faça no computador, se puder.'),
               const SizedBox(height: 14),
               FilledButton.icon(
                 onPressed: () async {
@@ -91,6 +91,61 @@ String _textoErro(Object e) {
   if (m.contains('só o administrador principal')) return 'Só o administrador principal pode fazer isso.';
   if (m.contains('PGRST202')) return 'Falta um passo no Supabase para liberar esta opção.';
   return 'Não foi possível concluir. Verifique a internet e tente de novo.';
+}
+
+/// Abas que o principal pode liberar: (área no banco, nome, o que inclui)
+const _areas = [
+  ('agenda', 'Agenda e programação', 'Agenda, eventos da semana, programações recorrentes e cores'),
+  ('horarios', 'Horários dos cultos', null),
+  ('pix', 'Ofertas (PIX)', null),
+  ('ministerios', 'Ministérios', null),
+  ('igreja', 'Dados da igreja', null),
+  ('pedidos', 'Pedidos de oração', 'Mostra nomes, telefones e pedidos privados'),
+];
+
+class _EscolherAbas extends StatelessWidget {
+  final Set<String> marcadas;
+  final VoidCallback aoMudar;
+  const _EscolherAbas(this.marcadas, this.aoMudar);
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('O que esta pessoa pode mexer:', style: TextStyle(fontWeight: FontWeight.w700)),
+        for (final (area, nome, detalhe) in _areas)
+          CheckboxListTile(
+            value: marcadas.contains(area),
+            onChanged: (v) {
+              v == true ? marcadas.add(area) : marcadas.remove(area);
+              aoMudar();
+            },
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(nome, style: const TextStyle(fontSize: 15)),
+            subtitle: detalhe == null ? null : Text(detalhe),
+          ),
+      ]);
+}
+
+/// Muda as abas de quem já existe
+class _FormAbas extends StatefulWidget {
+  final String nome;
+  final Set<String> marcadas;
+  const _FormAbas(this.nome, this.marcadas);
+  @override
+  State<_FormAbas> createState() => _FormAbasState();
+}
+
+class _FormAbasState extends State<_FormAbas> {
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.nome),
+        content: SingleChildScrollView(child: _EscolherAbas(widget.marcadas, () => setState(() {}))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(context, widget.marcadas.toList()), child: const Text('Salvar')),
+        ],
+      );
 }
 
 class _PedirSenha extends StatefulWidget {
@@ -160,7 +215,7 @@ class _FormAdministrador extends StatefulWidget {
   final String? nome;
 
   /// Grava e devolve o nome de usuário; o erro aparece no próprio formulário, sem perder o que foi digitado
-  final Future<String> Function(String nome, String senha, bool trocar) gravar;
+  final Future<String> Function(String nome, String senha, bool trocar, List<String> permissoes) gravar;
   const _FormAdministrador({this.nome, required this.gravar});
   @override
   State<_FormAdministrador> createState() => _FormAdministradorState();
@@ -169,6 +224,7 @@ class _FormAdministrador extends StatefulWidget {
 class _FormAdministradorState extends State<_FormAdministrador> {
   final _nome = TextEditingController();
   final _senha = TextEditingController(text: '12345678');
+  final _abas = <String>{};
   bool _trocar = true;
   bool _carregando = false;
   String? _erro;
@@ -186,12 +242,16 @@ class _FormAdministradorState extends State<_FormAdministrador> {
       setState(() => _erro = 'Digite o nome da pessoa (3 letras ou mais).');
       return;
     }
+    if (widget.nome == null && _abas.isEmpty) {
+      setState(() => _erro = 'Marque pelo menos uma aba.');
+      return;
+    }
     setState(() {
       _carregando = true;
       _erro = null;
     });
     try {
-      final usuario = await widget.gravar(_nome.text, _senha.text, _trocar);
+      final usuario = await widget.gravar(_nome.text, _senha.text, _trocar, _abas.toList());
       if (mounted) Navigator.pop(context, (usuario: usuario, senha: _senha.text, trocar: _trocar));
     } catch (e) {
       if (!mounted) return;
@@ -199,6 +259,7 @@ class _FormAdministradorState extends State<_FormAdministrador> {
         _carregando = false;
         _erro = _textoErro(e);
       });
+      if (_faltaInstalar(e)) await _mostrarInstalacao(context);
     }
   }
 
@@ -239,6 +300,10 @@ class _FormAdministradorState extends State<_FormAdministrador> {
             controlAffinity: ListTileControlAffinity.leading,
             title: const Text('Trocar a senha no próximo login'),
           ),
+          if (widget.nome == null) ...[
+            const Divider(),
+            _EscolherAbas(_abas, () => setState(() {})),
+          ],
           if (_erro != null) Text(_erro!, style: const TextStyle(color: Color(0xFFC62828))),
         ]),
       ),
@@ -270,8 +335,8 @@ class _EquipeAdminState extends State<EquipeAdmin> {
       context: context,
       builder: (_) => _FormAdministrador(
         nome: p == null ? null : (p['nome'] ?? p['usuario']) as String,
-        gravar: (nome, senha, trocar) async {
-          if (p == null) return Db.criarUsuario(nome, senha, trocar, widget.minhaSenha);
+        gravar: (nome, senha, trocar, abas) async {
+          if (p == null) return Db.criarUsuario(nome, senha, trocar, abas, widget.minhaSenha);
           final usuario = p['usuario'] as String;
           await Db.trocarSenhaUsuario(usuario, senha, trocar, widget.minhaSenha);
           return usuario;
@@ -388,6 +453,31 @@ class _EquipeAdminState extends State<EquipeAdmin> {
   bool _desligado(Map<String, dynamic> p) =>
       p['desligado_ate'] == 'infinity' || (_fimDesligado(p)?.isAfter(DateTime.now()) ?? false);
 
+  Future<void> _mudarAbas(Map<String, dynamic> p) async {
+    final r = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => _FormAbas((p['nome'] ?? p['usuario'] ?? p['email']) as String, _abasDe(p).toSet()),
+    );
+    if (r == null) return;
+    try {
+      await Db.mudarPermissoes((p['usuario'] ?? p['email']) as String, r, widget.minhaSenha);
+      _recarregar();
+    } catch (e) {
+      await _falha(e);
+    }
+  }
+
+  List<String> _abasDe(Map<String, dynamic> p) => List<String>.from(p['permissoes'] as List? ?? const []);
+
+  /// "Pode mexer em: ..." (vazio se o banco ainda não tem permissões)
+  String _resumoAbas(Map<String, dynamic> p) {
+    if (p['permissoes'] == null) return '';
+    if (p['principal'] == true) return '\nPode mexer em tudo';
+    final abas = _abasDe(p);
+    final nomes = [for (final (area, nome, _) in _areas) if (abas.contains(area)) nome];
+    return '\nPode mexer em: ${nomes.isEmpty ? 'nada' : nomes.join(', ')}';
+  }
+
   Future<void> _nivel(Map<String, dynamic> p) async {
     final tirar = p['principal'] == true;
     final nome = p['nome'] ?? p['usuario'];
@@ -395,7 +485,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
         context,
         tirar
             ? 'Tirar o nível principal de $nome? A pessoa continua como administrador comum.'
-            : 'Dar a $nome o nível principal? A pessoa vai poder adicionar, trocar a senha e excluir os outros '
+            : 'Dar a $nome o nível principal? A pessoa vai poder mexer em tudo, ver os pedidos de oração, adicionar, trocar a senha e excluir os outros '
                 'administradores. Ela não pode excluir você.',
         sim: tirar ? 'Tirar' : 'Dar nível principal')) {
       return;
@@ -427,6 +517,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
       child: Wrap(children: [
+        if (!principal) botao(Icons.checklist, 'Permissões', () => _mudarAbas(p)),
         if (usuario != null) botao(Icons.key, 'Trocar senha', () => _formulario(p)),
         botao(desligado ? Icons.power : Icons.power_settings_new, desligado ? 'Religar' : 'Desligar',
             () => _desligar(p), desligado ? const Color(0xFF15803D) : const Color(0xFF8A5A00)),
@@ -472,8 +563,8 @@ class _EquipeAdminState extends State<EquipeAdmin> {
                 const Padding(
                   padding: EdgeInsets.all(16),
                   child: Text(
-                    'Estas pessoas entram na Área da Liderança e veem pedidos de oração privados e telefones. '
-                    'Alguém esqueceu a senha? Toque em Trocar senha.',
+                    'Cada pessoa só vê as abas marcadas em Permissões. Os pedidos de oração são privados: marque só quem '
+                    'o pastor autorizar.\nAlguém esqueceu a senha? Toque em Trocar senha.',
                     style: TextStyle(color: Colors.black54),
                   ),
                 ),
@@ -497,7 +588,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
                               color: Colors.white),
                         ),
                         title: Text((p['nome'] ?? p['usuario'] ?? p['email']) as String),
-                        subtitle: Text('${p['usuario'] ?? p['email']}\n${_status(p)}'),
+                        subtitle: Text('${p['usuario'] ?? p['email']}\n${_status(p)}${_resumoAbas(p)}'),
                         isThreeLine: true,
                       ),
                       if (_acoes(p) case final Widget acoes) acoes,

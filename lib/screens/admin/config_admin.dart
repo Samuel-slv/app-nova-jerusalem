@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../services/auth.dart';
 import '../../services/db.dart';
 import '../../widgets/comum.dart';
 
@@ -79,7 +80,7 @@ class _ConfigAdminState extends State<ConfigAdmin> {
 
   Future<void> _salvar() async {
     setState(() => _salvando = true);
-    final dados = <String, dynamic>{'mural_aprovacao': _muralAprovacao};
+    final dados = <String, dynamic>{if (Auth.pode('pedidos')) 'mural_aprovacao': _muralAprovacao};
     _c.forEach((k, c) => dados[k] = vazio(c.text));
     try {
       await Db.salvarConfig(dados);
@@ -121,6 +122,7 @@ class _ConfigAdminState extends State<ConfigAdmin> {
                         ],
                       ],
                       const Secao('Mural de oração'),
+                      if (Auth.pode('pedidos'))
                       Card(
                         color: Colors.white,
                         surfaceTintColor: Colors.white,
