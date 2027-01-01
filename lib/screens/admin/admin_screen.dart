@@ -5,6 +5,8 @@ import '../../theme.dart';
 import '../../widgets/comum.dart';
 import '../agenda_screen.dart';
 import '../horarios_screen.dart';
+import '../aniversariantes_screen.dart';
+import '../fotos_screen.dart';
 import '../ministerios_screen.dart';
 import 'carregar_agenda.dart';
 import 'categorias_admin.dart';
@@ -38,7 +40,7 @@ class _AdminScreenState extends State<AdminScreen> {
   Widget _painel(BuildContext context) {
     final agenda = Auth.pode('agenda'), horarios = Auth.pode('horarios');
     final ministerios = Auth.pode('ministerios'), igreja = Auth.pode('igreja');
-    final nenhuma = !const ['agenda', 'horarios', 'pix', 'ministerios', 'igreja', 'pedidos'].any(Auth.pode);
+    final nenhuma = !const ['agenda', 'horarios', 'pix', 'ministerios', 'fotos', 'aniversarios', 'igreja', 'pedidos'].any(Auth.pode);
     void abrir(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
 
     Widget item(IconData i, String t, String s, VoidCallback onTap, {Color? cor}) => Card(
@@ -120,9 +122,13 @@ class _AdminScreenState extends State<AdminScreen> {
             if (Auth.pode('pedidos')) const Secao('Cuidado pastoral'),
             if (Auth.pode('pedidos')) item(Icons.front_hand_outlined, 'Pedidos de oração', 'Abertos e encerrados, contatos e mural',
                 () => abrir(const PedidosAdmin()), cor: const Color(0xFFC62828)),
-            if (ministerios || igreja) const Secao('Igreja'),
-            if (ministerios) item(Icons.groups_outlined, 'Ministérios', 'Cadastrar, editar e excluir',
+            if (ministerios || igreja || Auth.pode('fotos') || Auth.pode('aniversarios')) const Secao('Igreja'),
+            if (ministerios) item(Icons.groups_outlined, 'Ministérios e grupos', 'Crianças, jovens, obreiros, banda...',
                 () => abrir(const MinisteriosScreen(gerenciar: true))),
+            if (Auth.pode('fotos')) item(Icons.photo_library_outlined, 'Fotos', 'Colocar fotos da igreja e dos grupos',
+                () => abrir(const FotosScreen(gerenciar: true))),
+            if (Auth.pode('aniversarios')) item(Icons.cake_outlined, 'Aniversariantes', 'Nome, dia, mês e foto',
+                () => abrir(const AniversariantesScreen(gerenciar: true))),
             if (igreja) item(Icons.info_outline, 'Dados da igreja', 'Endereço, contatos, redes sociais, dados legais e mural',
                 () => abrir(const ConfigAdmin())),
             const Secao('Privacidade'),

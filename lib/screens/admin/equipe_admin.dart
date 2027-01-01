@@ -54,7 +54,9 @@ const _areas = [
   ('agenda', 'Agenda e programação', 'Agenda, eventos da semana, programações recorrentes e cores'),
   ('horarios', 'Horários dos cultos', null),
   ('pix', 'Ofertas (PIX)', null),
-  ('ministerios', 'Ministérios', null),
+  ('ministerios', 'Ministérios e grupos', null),
+  ('fotos', 'Fotos', 'Colocar e apagar fotos públicas'),
+  ('aniversarios', 'Aniversariantes', null),
   ('igreja', 'Dados da igreja', null),
   ('pedidos', 'Pedidos de oração', 'Mostra nomes, telefones e pedidos privados'),
 ];

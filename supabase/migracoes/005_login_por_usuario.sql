@@ -19,7 +19,7 @@ alter table public.admins add column if not exists trocar_senha boolean not null
 alter table public.admins add column if not exists senha_expira timestamptz;
 -- Desligado por um tempo: não entra até esta data ('infinity' = até o principal religar)
 alter table public.admins add column if not exists desligado_ate timestamptz;
--- Abas liberadas: agenda, horarios, pix, ministerios, igreja, pedidos (o principal pode todas)
+-- Abas liberadas: agenda, horarios, pix, ministerios, fotos, aniversarios, igreja, pedidos (o principal pode todas)
 do $$
 begin
   if not exists (select 1 from information_schema.columns
@@ -81,13 +81,13 @@ $$;
 create or replace function public.minhas_permissoes()
 returns text[] language sql stable security definer set search_path = public as $$
   select coalesce(array_agg(a), '{}') from unnest(
-    array['agenda', 'horarios', 'pix', 'ministerios', 'igreja', 'pedidos']) a where public.pode(a);
+    array['agenda', 'horarios', 'pix', 'ministerios', 'fotos', 'aniversarios', 'igreja', 'pedidos']) a where public.pode(a);
 $$;
 
 create or replace function public.conferir_permissoes(p_permissoes text[])
 returns text[] language plpgsql immutable set search_path = public as $$
 begin
-  if not coalesce(p_permissoes, '{}') <@ array['agenda', 'horarios', 'pix', 'ministerios', 'igreja', 'pedidos']
+  if not coalesce(p_permissoes, '{}') <@ array['agenda', 'horarios', 'pix', 'ministerios', 'fotos', 'aniversarios', 'igreja', 'pedidos']
      or array_position(p_permissoes, null) is not null then
     raise exception 'permissão desconhecida';
   end if;

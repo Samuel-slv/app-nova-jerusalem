@@ -5,6 +5,7 @@ import '../services/auth.dart';
 import '../services/db.dart';
 import '../theme.dart';
 import '../widgets/comum.dart';
+import 'fotos_screen.dart';
 
 class MinisteriosScreen extends StatefulWidget {
   /// true só quando aberta pela Área da Liderança
@@ -16,12 +17,14 @@ class MinisteriosScreen extends StatefulWidget {
 
 class _MinisteriosScreenState extends State<MinisteriosScreen> {
   late Future<List<Map<String, dynamic>>> _futuro = Db.lista('ministerios');
+  List<Foto> _fotos = const [];
   AoVivo? _aoVivo;
   bool get _podeGerenciar => widget.gerenciar && Auth.isAdmin.value;
 
   @override
   void initState() {
     super.initState();
+    _carregarFotos();
     _aoVivo = AoVivo(['ministerios'], () {
       if (mounted) setState(() => _futuro = Db.lista('ministerios'));
     });
@@ -34,19 +37,26 @@ class _MinisteriosScreenState extends State<MinisteriosScreen> {
   }
 
   static const _campos = [
-    Campo('nome', 'Nome do ministério', obrigatorio: true, dica: 'Ex.: Círculo de Oração'),
+    Campo('nome', 'Nome do grupo', obrigatorio: true, dica: 'Ex.: Jovens, Banda, Círculo de Oração'),
     Campo('lider', 'Líder / Responsável'),
     Campo('contato', 'WhatsApp do líder (opcional)'),
     Campo('reunioes', 'Quando se reúne (opcional)', dica: 'Ex.: Toda terça às 15h'),
-    Campo('descricao', 'Sobre o ministério', tipo: TipoCampo.multilinha),
+    Campo('descricao', 'Sobre o grupo', tipo: TipoCampo.multilinha),
   ];
+
+  Future<void> _carregarFotos() async {
+    try {
+      final l = await carregarFotos();
+      if (mounted) setState(() => _fotos = l);
+    } catch (_) {} // sem fotos, a lista de grupos aparece do mesmo jeito
+  }
 
   void _recarregar() => setState(() => _futuro = Db.lista('ministerios'));
 
   Future<void> _editar([Map<String, dynamic>? item]) async {
     final r = await formularioDialog(
       context,
-      titulo: item == null ? 'Novo ministério' : 'Editar ministério',
+      titulo: item == null ? 'Novo grupo' : 'Editar grupo',
       campos: _campos,
       valores: item,
       podeApagar: item != null,
@@ -54,7 +64,7 @@ class _MinisteriosScreenState extends State<MinisteriosScreen> {
     if (r == null) return;
     try {
       if (r['_apagar'] == true) {
-        if (!mounted || !await confirmar(context, 'Apagar este ministério?')) return;
+        if (!mounted || !await confirmar(context, 'Apagar este grupo? As fotos dele continuam na galeria.')) return;
         await Db.apagar('ministerios', (item!['id'] as num).toInt());
       } else if (item == null) {
         await Db.inserir('ministerios', r);
@@ -70,10 +80,10 @@ class _MinisteriosScreenState extends State<MinisteriosScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ministérios')),
+      appBar: AppBar(title: const Text('Ministérios e grupos')),
       floatingActionButton: _podeGerenciar
           ? FloatingActionButton.extended(
-              onPressed: () => _editar(), icon: const Icon(Icons.add), label: const Text('Novo ministério'))
+              onPressed: () => _editar(), icon: const Icon(Icons.add), label: const Text('Novo grupo'))
           : null,
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: _futuro,
@@ -81,7 +91,7 @@ class _MinisteriosScreenState extends State<MinisteriosScreen> {
           if (snap.connectionState != ConnectionState.done) return const Carregando();
           if (snap.hasError) return ErroView(mensagem: '${snap.error}', onTentar: _recarregar);
           final itens = snap.data!;
-          if (itens.isEmpty) return const Vazio(texto: 'Nenhum ministério cadastrado ainda.', icone: Icons.groups);
+          if (itens.isEmpty) return const Vazio(texto: 'Nenhum grupo cadastrado ainda.', icone: Icons.groups);
           return Centralizado(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(0, 8, 0, 90),
@@ -113,6 +123,7 @@ class _MinisteriosScreenState extends State<MinisteriosScreen> {
                             ]),
                           ),
                         if (m['descricao'] != null) Text(m['descricao'] as String),
+                        FaixaDeFotos([for (final f in _fotos) if (f.ministerioId == m['id']) f]),
                         Row(children: [
                           if (m['contato'] != null)
                             TextButton.icon(

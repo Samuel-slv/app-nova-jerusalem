@@ -31,11 +31,8 @@ class _ContatoScreenState extends State<ContatoScreen> {
             return s.isEmpty ? null : s;
           }
 
-          final endereco = v('endereco');
-          final maps = v('maps_url') ??
-              (endereco == null
-                  ? null
-                  : 'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(endereco)}');
+          final endereco = v('endereco') ?? Config.enderecoPadrao;
+          final maps = Config.linkMapa(endereco, v('maps_url') ?? '');
 
           Widget item(IconData i, String titulo, String? valor, String? link, {Color? cor}) {
             if (valor == null) return const SizedBox.shrink();

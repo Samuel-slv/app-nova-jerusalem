@@ -10,7 +10,11 @@ import '../widgets/eventos_destaque.dart';
 import 'admin/admin_screen.dart';
 import 'admin/login_screen.dart';
 import 'agenda_screen.dart';
+import 'aniversariantes_screen.dart';
 import 'biblia_screen.dart';
+import 'fotos_screen.dart';
+import 'harpa_screen.dart';
+import 'localizacao_screen.dart';
 import 'contato_screen.dart';
 import 'horarios_screen.dart';
 import 'eventos_screen.dart';
@@ -111,8 +115,12 @@ class _HomeScreenState extends State<HomeScreen> {
       _Item('Agenda do Campo', Icons.calendar_month_outlined, () => _abrir(const AgendaScreen())),
       _Item('Pedidos de Oração', Icons.front_hand_outlined, () => _abrir(const OracaoScreen())),
       _Item('Bíblia', Icons.menu_book_outlined, () => _abrir(const BibliaScreen())),
+      _Item('Harpa Cristã', Icons.music_note_outlined, () => _abrir(const HarpaScreen())),
       _Item('Ofertar', Icons.volunteer_activism_outlined, () => _abrir(const OfertarScreen())),
       _Item('Ministérios', Icons.groups_outlined, () => _abrir(const MinisteriosScreen())),
+      _Item('Fotos', Icons.photo_library_outlined, () => _abrir(const FotosScreen())),
+      _Item('Aniversários', Icons.cake_outlined, () => _abrir(const AniversariantesScreen())),
+      _Item('Localização', Icons.place_outlined, () => _abrir(const LocalizacaoScreen())),
       _Item('Fale Conosco', Icons.mail_outline, () => _abrir(const ContatoScreen())),
       if (_podeInstalar)
         _Item('Instalar site', Icons.install_mobile, _instalar),

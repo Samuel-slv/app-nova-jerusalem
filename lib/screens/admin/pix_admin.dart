@@ -7,9 +7,6 @@ import '../../util/pix.dart';
 import '../../widgets/comum.dart';
 import '../../widgets/instalar_sql.dart';
 
-Future<void> _instalar(BuildContext context) =>
-    mostrarInstalacao(context, '006_varios_pix.sql', 'Pronto! Vários PIX instalado.');
-
 /// Ofertas (PIX): um PIX para cada grupo, com nome e horário para abrir e fechar sozinho.
 class PixAdmin extends StatefulWidget {
   const PixAdmin({super.key});
@@ -75,13 +72,7 @@ class _PixAdminState extends State<PixAdmin> {
           : FloatingActionButton.extended(
               onPressed: _editar, icon: const Icon(Icons.add), label: const Text('Adicionar novo PIX')),
       body: falta
-          ? Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Vazio(texto: 'Falta um passo no Supabase para usar vários PIX.', icone: Icons.build_outlined),
-                FilledButton(onPressed: () => _instalar(context), child: const Text('Ver como fazer')),
-                TextButton(onPressed: _carregar, child: const Text('Já fiz, tentar de novo')),
-              ]),
-            )
+          ? FaltaInstalar('006_varios_pix.sql', 'Pronto! Vários PIX instalado.', _carregar)
           : _erro != null
               ? ErroView(mensagem: '$_erro', onTentar: _carregar)
               : l == null

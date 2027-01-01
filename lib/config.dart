@@ -16,10 +16,19 @@ class Config {
   static const nomeCurto = 'Nova Jerusalém';
 
   // Data da versão da Política de Privacidade e dos Termos (mude quando alterar o texto)
-  static const versaoPolitica = '15/12/2026 (rev. 2)';
+  static const versaoPolitica = '01/01/2027 (rev. 3)';
 
   // Fuso horário da igreja em horas em relação ao UTC (Brasília = -3). Usado em lib/util/tempo.dart
   static const fusoHorasUtc = -3;
+
+  /// Usado enquanto o endereço não é preenchido em Dados da igreja
+  static const enderecoPadrao = 'Jardim Aureny III (Taquaralto), Palmas - TO, 77062-078';
+
+  /// Link do mapa: o cadastrado; senão o ponto exato (só vale para o endereço padrão); senão procura o endereço
+  static String linkMapa(String endereco, String mapsUrl) => mapsUrl.isNotEmpty
+      ? mapsUrl
+      : 'https://www.google.com/maps/search/?api=1&query='
+          '${endereco == enderecoPadrao ? '-10.31944%2C-48.32419' : Uri.encodeComponent(endereco)}';
 
   static bool get configurado => supabaseUrl.startsWith('https://');
 }

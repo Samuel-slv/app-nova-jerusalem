@@ -67,6 +67,8 @@ class _LegalScreenState extends State<LegalScreen> {
         ]),
         const _Sec('Quais dados coletamos e para quê', [
           '• Pedido de oração: nome completo, telefone/WhatsApp, motivo, por quem orar, o texto do pedido, se é urgente e se é público ou privado. Finalidade: orar por você e permitir que o pastor e a liderança entrem em contato com você.',
+          '• Fotos da igreja e dos grupos: publicadas pela liderança e visíveis para todos, com a autorização das pessoas que aparecem.',
+          '• Aniversariantes: nome, dia e mês (nunca o ano), com foto opcional, visíveis para todos, com a autorização da pessoa.',
           '• Registro do seu consentimento: data e hora, e a versão desta política que você aceitou.',
           '• Botão "Orei por isso": apenas um contador. Não identifica quem tocou.',
           '• Liderança (somente quem tem acesso à área restrita): nome, e-mail e senha. A senha é guardada de forma criptografada (hash) pelo provedor de autenticação, e a igreja não tem acesso a ela.',
@@ -96,6 +98,7 @@ class _LegalScreenState extends State<LegalScreen> {
         ]),
         const _Sec('Por quanto tempo guardamos', [
           '• Pedidos de oração: ficam guardados enquanto estiverem em aberto, até a liderança encerrá-los (como oração atendida ou não atendida). Depois de encerrados, são apagados após 12 meses. A limpeza é executada sempre que a liderança acessa a tela de pedidos. Você pode pedir a exclusão antes a qualquer momento.',
+          '• Fotos e aniversariantes: até a liderança apagar ou a pessoa pedir a retirada.',
           '• Contas da liderança: enquanto a pessoa tiver acesso. A pessoa pode pedir a exclusão da conta ao administrador principal.',
         ]),
         _Sec('Seus direitos', [
@@ -103,6 +106,7 @@ class _LegalScreenState extends State<LegalScreen> {
           'Para exercer esses direitos, fale com a igreja pelo $_contato. Se você revogar o consentimento, o seu pedido de oração é apagado.',
         ]),
         const _Sec('Crianças e adolescentes', [
+          'Fotos e aniversários de crianças e adolescentes só são publicados com a autorização dos pais ou responsáveis, que podem pedir a retirada a qualquer momento.',
           'Pedidos de menores de 18 anos devem ser enviados por um dos pais ou responsável, ou com a autorização deles.',
         ]),
         const _Sec('Segurança', [

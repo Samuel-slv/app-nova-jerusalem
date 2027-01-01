@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
 import '../models.dart';
+import '../util/imagem.dart';
 import '../util/pix.dart';
 import '../util/semana.dart';
 
@@ -83,6 +84,23 @@ class Db {
   static Future<List<Pix>> pixTodos() async {
     final r = await c.from('pix_chaves').select('*, aberto:aberto_agora').order('id', ascending: true);
     return List<Map<String, dynamic>>.from(r).map(Pix.fromMap).toList();
+  }
+
+  // ---------------- fotos e aniversariantes ----------------
+  /// Endereço público de um arquivo enviado pela liderança
+  static String linkArquivo(String caminho) => c.storage.from('publico').getPublicUrl(caminho);
+
+  /// Envia a imagem para a pasta (fotos ou aniversarios) e devolve o caminho
+  static Future<String> enviarImagem(String pasta, Imagem img) async {
+    final caminho = '$pasta/${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}.${img.extensao}';
+    await c.storage
+        .from('publico')
+        .uploadBinary(caminho, img.bytes, fileOptions: FileOptions(contentType: img.mime, cacheControl: '31536000'));
+    return caminho;
+  }
+
+  static Future<void> apagarArquivo(String caminho) async {
+    await c.storage.from('publico').remove([caminho]);
   }
 
   // ---------------- agenda ----------------

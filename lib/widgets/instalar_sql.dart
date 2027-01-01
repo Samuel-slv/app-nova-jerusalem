@@ -53,3 +53,20 @@ Future<void> mostrarInstalacao(BuildContext context, String arquivo, String pron
     },
   );
 }
+
+/// Tela de "falta um passo" para quem está no painel
+class FaltaInstalar extends StatelessWidget {
+  final String arquivo;
+  final String pronto;
+  final VoidCallback tentarDeNovo;
+  const FaltaInstalar(this.arquivo, this.pronto, this.tentarDeNovo, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Vazio(texto: 'Falta um passo no Supabase para usar esta parte.', icone: Icons.build_outlined),
+          FilledButton(onPressed: () => mostrarInstalacao(context, arquivo, pronto), child: const Text('Ver como fazer')),
+          TextButton(onPressed: tentarDeNovo, child: const Text('Já fiz, tentar de novo')),
+        ]),
+      );
+}
