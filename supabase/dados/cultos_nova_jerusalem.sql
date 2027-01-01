@@ -37,9 +37,9 @@ end $$;
 insert into public.categorias (nome, cor, ordem)
 select v.nome, v.cor, coalesce((select max(ordem) from public.categorias), 0) + v.n
 from (values ('Culto de Domingo',             '#0369A1', 1),
-             ('Escola Bíblica Dominical',     '#713F12', 2),
+             ('Escola Bíblica Dominical',     '#4A2008', 2),
              ('Culto de Senhoras e Senhores', '#701A75', 3),
-             ('Culto de Ensino',              '#566200', 4),
+             ('Culto de Ensino',              '#4D5700', 4),
              ('Culto de Jovens',              '#0F766E', 5)) v(nome, cor, n)
 where not exists (select 1 from public.categorias c where lower(c.nome) = lower(v.nome));
 
