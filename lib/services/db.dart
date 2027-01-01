@@ -168,22 +168,27 @@ class Db {
     return List<Map<String, dynamic>>.from(r as List);
   }
 
-  /// Inclui (ou renova) alguém na lista e devolve o código de convite (válido por 7 dias).
-  static Future<String> gerarConvite(String email, String? nome) async {
-    final r = await c.rpc('gerar_convite', params: {'p_email': email.trim().toLowerCase(), 'p_nome': vazioNull(nome)});
-    return r as String;
+  // Administradores: o banco exige ser o administrador principal E a senha dele em cada mudança
+  static Future<void> conferirPrincipal(String minhaSenha) async {
+    await c.rpc('conferir_principal', params: {'p_minha_senha': minhaSenha});
+  }
+
+  /// Cria um administrador e devolve o nome de usuário (ex.: carol.cruz).
+  static Future<String> criarUsuario(String nome, String senha, bool trocar, String minhaSenha) async =>
+      await c.rpc('criar_usuario',
+              params: {'p_nome': nome, 'p_senha': senha, 'p_trocar': trocar, 'p_minha_senha': minhaSenha}) as String;
+
+  static Future<void> trocarSenhaUsuario(String usuario, String senha, bool trocar, String minhaSenha) async {
+    await c.rpc('trocar_senha_usuario',
+        params: {'p_usuario': usuario, 'p_senha': senha, 'p_trocar': trocar, 'p_minha_senha': minhaSenha});
+  }
+
+  /// [login]: nome de usuário ou, nos convites antigos, o e-mail.
+  static Future<void> removerAdministrador(String login, String minhaSenha) async {
+    await c.rpc('remover_administrador', params: {'p_login': login, 'p_minha_senha': minhaSenha});
   }
 
   static Future<void> excluirMinhaConta() async {
     await c.rpc('excluir_minha_conta');
-  }
-
-  /// Só o administrador principal: nomeia ou tira outro principal
-  static Future<void> definirPrincipal(String email, bool principal) async {
-    await c.rpc('definir_principal', params: {'p_email': email, 'p_principal': principal});
-  }
-
-  static Future<void> removerDaEquipe(String email) async {
-    await c.from('admins').delete().eq('email', email);
   }
 }

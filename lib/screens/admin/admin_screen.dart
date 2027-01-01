@@ -60,7 +60,7 @@ class AdminScreen extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('Painel de gerenciamento',
                         style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
-                    Text('Conectado como ${Auth.emailAtual ?? ''}',
+                    Text('Conectado como ${Auth.nomeAtual ?? ''}',
                         style: const TextStyle(color: Colors.white70, fontSize: 13)),
                   ]),
                 ),
@@ -70,6 +70,8 @@ class AdminScreen extends StatelessWidget {
             const Secao('Programação'),
             item(Icons.calendar_month, 'Agenda e eventos', 'Novo evento, editar e excluir — aparece na agenda e nos destaques',
                 () => abrir(const AgendaScreen(gerenciar: true))),
+            item(Icons.person_add_alt_1, 'Novos administradores', 'Só o administrador principal',
+                () => abrirNovosAdministradores(context), cor: const Color(0xFF8A6A00)),
             item(Icons.church_outlined, 'Eventos da semana', 'Conferir, ajustar e confirmar a programação da semana',
                 () => abrir(const CultosSemanaAdmin())),
             item(Icons.event_repeat, 'Programações recorrentes', 'Agenda automática: semanal, quinzenal, 1º domingo...',
@@ -89,16 +91,7 @@ class AdminScreen extends StatelessWidget {
                 () => abrir(const MinisteriosScreen(gerenciar: true))),
             item(Icons.info_outline, 'Dados da igreja', 'Endereço, contatos, redes sociais, dados legais e mural',
                 () => abrir(const ConfigAdmin())),
-            const Secao('Acesso'),
-            // Só o administrador principal vê e gerencia a Lista de acesso (o banco também bloqueia)
-            ValueListenableBuilder<bool>(
-              valueListenable: Auth.isPrincipal,
-              builder: (_, principal, __) => principal
-                  ? item(Icons.verified_user_outlined, 'Lista de acesso',
-                      'Quem pode entrar nesta área (só o administrador principal)',
-                      () => abrir(const EquipeAdmin()), cor: const Color(0xFF8A6A00))
-                  : const SizedBox.shrink(),
-            ),
+            const Secao('Privacidade'),
             item(Icons.privacy_tip_outlined, 'Privacidade e termos', 'O que o site informa às pessoas (LGPD)',
                 () => Navigator.pushNamed(context, '/privacidade'), cor: Colors.black54),
             const SizedBox(height: 16),
@@ -117,7 +110,7 @@ class AdminScreen extends StatelessWidget {
                 onPressed: () async {
                   if (!await confirmar(
                       context,
-                      'Excluir a sua conta? Seu e-mail sai da lista de acesso e o seu login é apagado. '
+                      'Excluir a sua conta? Você sai da lista de acesso e o seu login é apagado. '
                       'Isso não pode ser desfeito.',
                       sim: 'Excluir conta')) {
                     return;

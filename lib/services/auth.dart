@@ -2,7 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Controle de acesso da liderança.
-/// Só entra quem tem o e-mail na tabela "admins" (lista de acesso).
+/// Só entra quem está na tabela "admins" (lista de acesso): o administrador principal com o e-mail,
+/// os outros com o nome de usuário.
 class Auth {
   static final isAdmin = ValueNotifier<bool>(false);
 
@@ -30,79 +31,78 @@ class Auth {
     }
   }
 
-  static Future<String?> entrar(String email, String senha) async {
-    try {
-      await _c.auth.signInWithPassword(email: email.trim().toLowerCase(), password: senha);
-    } on AuthException {
-      return 'E-mail ou senha incorretos.';
-    } catch (e) {
-      return 'Não foi possível entrar. Verifique a internet. ($e)';
-    }
-    await verificar();
-    if (!isAdmin.value) {
-      await _c.auth.signOut();
-      return 'Acesso não liberado. Se você recebeu um código de convite, use "Primeiro acesso".';
-    }
-    return null;
+  /// Endereço interno de quem entra com nome de usuário (nunca recebe e-mail; igual ao do banco)
+  static const _dominioUsuario = '@usuario.novajerusalem.invalid';
+
+  /// Nome mostrado na tela: o usuário (carol.cruz) ou o e-mail do administrador principal
+  static String? get nomeAtual => emailAtual?.replaceAll(_dominioUsuario, '');
+
+  /// "Carol  Cruz" -> "carol.cruz" (igual a normalizar_usuario no banco)
+  static String normalizarUsuario(String s) {
+    const de = 'áàâãäéèêëíìîïóòôõöúùûüçñ', para = 'aaaaaeeeeiiiiooooouuuucn';
+    final t = s.toLowerCase().split('').map((c) {
+      final i = de.indexOf(c);
+      return i < 0 ? c : para[i];
+    }).join();
+    return t.replaceAll(RegExp('[^a-z0-9]+'), '.').replaceAll(RegExp(r'^\.+|\.+$'), '');
   }
 
-  /// Primeiro acesso: a pessoa foi incluída na lista e recebeu um código de convite.
-  /// Cria a senha (ou entra, se já criou) e ativa o acesso com o código.
-  /// O primeiro administrador (cadastrado direto no banco) já vem ativado e não precisa de código.
-  static Future<String?> primeiroAcesso(String email, String senha, String codigo) async {
-    final e = email.trim().toLowerCase();
-    try {
-      final r = await _c.auth.signUp(email: e, password: senha);
-      if (r.session == null) {
-        return 'O Supabase está pedindo confirmação por e-mail. '
-            'Peça a quem configurou o app para desligar "Confirm email" no Supabase.';
-      }
-    } on AuthException catch (err) {
-      final m = err.message.toLowerCase();
-      if (m.contains('already') || m.contains('registered') || m.contains('exists')) {
-        // Já criou a senha antes: tenta entrar com ela para ativar o código
-        try {
-          await _c.auth.signInWithPassword(email: e, password: senha);
-        } on AuthException {
-          return 'Este e-mail já tem senha. Use "Entrar" ou digite a senha que você criou.';
-        }
-      } else if (m.contains('password')) {
-        return 'Senha fraca. Use pelo menos 8 caracteres, misturando letras e números.';
-      } else {
-        return err.message;
-      }
-    } catch (err) {
-      return 'Não foi possível criar o acesso. Verifique a internet.';
-    }
+  /// Devolvido por [entrar] quando a pessoa ainda está com a senha inicial: falta criar a dela.
+  static const precisaCriarSenha = 'precisa_criar_senha';
 
-    if (codigo.trim().isNotEmpty) {
+  /// Entra com e-mail (administrador principal) ou nome de usuário (os outros).
+  static Future<String?> entrar(String login, String senha) async {
+    final l = login.trim();
+    final email = l.contains('@') ? l.toLowerCase() : '${normalizarUsuario(l)}$_dominioUsuario';
+    try {
+      await _c.auth.signInWithPassword(email: email, password: senha);
+    } on AuthRetryableFetchException {
+      return 'Não foi possível entrar. Verifique a internet.';
+    } on AuthException catch (e) {
+      if (e.statusCode == '429') return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.';
+      return 'Usuário ou senha incorretos.';
+    } catch (e) {
+      return 'Não foi possível entrar. Verifique a internet.';
+    }
+    if (!l.contains('@')) {
       try {
-        final res = await _c.rpc('ativar_acesso', params: {'p_codigo': codigo.trim()});
-        switch (res) {
-          case 'codigo_errado':
-            await sair();
-            return 'Código de convite incorreto.';
-          case 'expirado':
-            await sair();
-            return 'O código venceu. Peça um novo código ao pastor.';
-          case 'bloqueado':
-            await sair();
-            return 'Muitas tentativas erradas. Peça um novo código ao pastor.';
-          case 'nao_listado':
-            await sair();
-            return 'Este e-mail não está na lista de acesso.';
+        final s = await _c.rpc('minha_situacao');
+        if (s == 'trocar_senha') return precisaCriarSenha;
+        if (s == 'senha_vencida') {
+          await sair();
+          return 'A senha inicial venceu. Peça uma nova ao administrador pelo WhatsApp.';
         }
       } catch (_) {
         await sair();
-        return 'Não foi possível ativar o acesso. Tente de novo.';
+        return 'Não foi possível entrar. Tente de novo.';
       }
     }
     await verificar();
     if (!isAdmin.value) {
       await sair();
-      return 'Acesso ainda não ativado. Digite o código de convite que o pastor enviou.';
+      return 'Acesso não liberado. Fale com o administrador pelo WhatsApp.';
     }
     return null;
+  }
+
+  /// Primeiro login com a senha inicial: cria a senha da pessoa e libera o painel (o banco confere tudo).
+  static Future<String?> criarMinhaSenha(String senha) async {
+    try {
+      switch (await _c.rpc('criar_minha_senha', params: {'p_senha': senha})) {
+        case 'ok':
+          break;
+        case 'fraca':
+          return 'Senha fácil demais. Use pelo menos 8 caracteres, misturando letras e números.';
+        case 'senha_vencida':
+          return 'A senha inicial venceu. Peça uma nova ao administrador pelo WhatsApp.';
+        default:
+          return 'Não foi possível criar a senha. Volte e entre de novo.';
+      }
+    } catch (_) {
+      return 'Não foi possível salvar a senha. Verifique a internet.';
+    }
+    await verificar();
+    return isAdmin.value ? null : 'Senha criada. Volte e entre com ela.';
   }
 
   static Future<String?> excluirMinhaConta() async {
@@ -111,8 +111,8 @@ class Auth {
     } catch (e) {
       final m = '$e';
       if (m.contains('último administrador principal')) {
-        return 'Você é o único administrador principal. Torne outra pessoa principal (Lista de acesso) '
-            'antes de excluir a sua conta.';
+        return 'Você é o único administrador principal. '
+            'A sua conta não pode ser excluída.';
       }
       if (m.contains('último administrador')) {
         return 'Você é o único administrador ativo. Dê acesso a outra pessoa antes de excluir a sua conta.';

@@ -31,7 +31,7 @@ class _PedidosAdminState extends State<PedidosAdmin> {
   @override
   void initState() {
     super.initState();
-    if (_ultimoQuem.isEmpty) _ultimoQuem = (Auth.emailAtual ?? '').split('@').first;
+    if (_ultimoQuem.isEmpty) _ultimoQuem = (Auth.nomeAtual ?? '').split('@').first;
     // Retenção: apaga encerrados há mais de 12 meses (abertos nunca são apagados)
     Db.limparPedidosAntigos().catchError((_) => 0).whenComplete(_carregar);
     _aoVivo = AoVivo(['pedidos_oracao'], _carregar);

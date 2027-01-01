@@ -5,10 +5,11 @@ import '../../theme.dart';
 import '../../widgets/comum.dart';
 import 'admin_screen.dart';
 
-/// Aberta pelo link "Redefinir senha" que chega por e-mail.
-/// A pessoa já volta logada pelo link (válido por pouco tempo) e só cria a senha nova aqui.
+/// Criar a senha nova. Aberta pelo link que chega por e-mail (administrador principal) ou, com
+/// [primeiroLogin], logo depois de entrar com a senha inicial: sem criar a senha, não entra no painel.
 class NovaSenhaScreen extends StatefulWidget {
-  const NovaSenhaScreen({super.key});
+  final bool primeiroLogin;
+  const NovaSenhaScreen({super.key, this.primeiroLogin = false});
   @override
   State<NovaSenhaScreen> createState() => _NovaSenhaScreenState();
 }
@@ -42,7 +43,9 @@ class _NovaSenhaScreenState extends State<NovaSenhaScreen> {
       _carregando = true;
       _erro = null;
     });
-    final erro = await Auth.salvarNovaSenha(_senha.text);
+    final erro = widget.primeiroLogin
+        ? await Auth.criarMinhaSenha(_senha.text)
+        : await Auth.salvarNovaSenha(_senha.text);
     if (!mounted) return;
     if (erro != null) {
       setState(() {
@@ -71,7 +74,10 @@ class _NovaSenhaScreenState extends State<NovaSenhaScreen> {
             const Icon(Icons.lock_reset, size: 64, color: Cores.azul),
             const SizedBox(height: 8),
             Text(
-              'Crie a sua nova senha${Auth.emailAtual == null ? '' : ' para ${Auth.emailAtual}'}.',
+              widget.primeiroLogin
+                  ? 'Bem-vindo(a), ${Auth.nomeAtual ?? ''}! Antes de entrar, crie a sua senha. '
+                      'Ela é só sua: não conte para ninguém.'
+                  : 'Crie a sua nova senha${Auth.nomeAtual == null ? '' : ' para ${Auth.nomeAtual}'}.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.black54),
             ),

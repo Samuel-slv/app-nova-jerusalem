@@ -107,7 +107,7 @@ class _LegalScreenState extends State<LegalScreen> {
           'Pedidos de menores de 18 anos devem ser enviados por um dos pais ou responsável, ou com a autorização deles.',
         ]),
         const _Sec('Segurança', [
-          'Usamos conexão criptografada (HTTPS), regras de acesso no banco de dados (só a lista de acesso da liderança vê pedidos privados e telefones), convite com código para novos acessos, limite de envios contra spam e senhas guardadas com hash. Nenhum sistema é 100% imune a falhas. Se houver um incidente que possa causar risco ou dano relevante, a igreja comunicará você e a ANPD, como manda a lei.',
+          'Usamos conexão criptografada (HTTPS), regras de acesso no banco de dados (só a lista de acesso da liderança vê pedidos privados e telefones), senha própria para cada pessoa da liderança, limite de envios contra spam e senhas guardadas com hash. Nenhum sistema é 100% imune a falhas. Se houver um incidente que possa causar risco ou dano relevante, a igreja comunicará você e a ANPD, como manda a lei.',
         ]),
         const _Sec('Alterações', [
           'Esta política pode mudar. A data da versão aparece no fim da página, e uma mudança relevante será avisada no app.',
@@ -133,7 +133,7 @@ class _LegalScreenState extends State<LegalScreen> {
           'O texto bíblico vem da tradução Almeida Revista e Corrigida (1911), de domínio público, por meio do serviço bible-api.com, e pode ficar indisponível se esse serviço sair do ar. Os ícones usam a biblioteca Material Icons (licença Apache 2.0).',
         ]),
         const _Sec('Área da liderança', [
-          'O acesso é pessoal e intransferível, liberado pela própria igreja por convite. Quem tem acesso deve manter a senha em sigilo e usar os dados dos pedidos apenas para o cuidado pastoral, nunca para outra finalidade.',
+          'O acesso é pessoal e intransferível, liberado pela própria igreja. Quem tem acesso deve manter a senha em sigilo e usar os dados dos pedidos apenas para o cuidado pastoral, nunca para outra finalidade.',
         ]),
         const _Sec('Disponibilidade e alterações', [
           'O app pode passar por manutenção, mudar ou sair do ar. Estes termos podem ser atualizados, e a data da versão aparece no fim da página. Aplica-se a legislação brasileira.',
@@ -143,7 +143,7 @@ class _LegalScreenState extends State<LegalScreen> {
   List<_Sec> _exclusao() => [
         _Sec('Como pedir a exclusão dos seus dados', [
           '• Pedido de oração: peça a exclusão pelo $_contato, informando seu nome e telefone. A liderança apaga o pedido na Área da Liderança (menu ⋮ > Apagar). Sem pedido de exclusão, ele é apagado 12 meses depois de ser encerrado pela liderança.',
-          '• Conta da liderança: no app, toque no cadeado > Área da Liderança > "Excluir minha conta". O e-mail sai da lista de acesso e o login é apagado. Se você não conseguir entrar, peça a exclusão pelo $_contato.',
+          '• Conta da liderança: no app, toque no cadeado > Área da Liderança > "Excluir minha conta". Você sai da lista de acesso e o login é apagado. Se você não conseguir entrar, peça a exclusão pelo $_contato.',
           'Os dados são apagados do banco de dados principal. Cópias técnicas de segurança mantidas pelos provedores são descartadas conforme a rotina de cada um.',
         ]),
       ];
