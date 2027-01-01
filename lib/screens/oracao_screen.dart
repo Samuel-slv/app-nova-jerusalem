@@ -339,12 +339,12 @@ class _Opcao extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selecionada ? Cores.azul.withValues(alpha: 0.07) : Colors.white,
+          color: selecionada ? Cores.principal.withValues(alpha: 0.07) : Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: selecionada ? Cores.azul : Colors.black12, width: selecionada ? 2 : 1),
+          border: Border.all(color: selecionada ? Cores.principal : Colors.black12, width: selecionada ? 2 : 1),
         ),
         child: Row(children: [
-          Icon(icone, color: selecionada ? Cores.azul : Colors.black45),
+          Icon(icone, color: selecionada ? Cores.principal : Colors.black45),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -353,7 +353,7 @@ class _Opcao extends StatelessWidget {
             ]),
           ),
           Icon(selecionada ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: selecionada ? Cores.azul : Colors.black26),
+              color: selecionada ? Cores.principal : Colors.black26),
         ]),
       ),
     );

@@ -152,7 +152,7 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [Cores.azulEscuro, Cores.azul]),
+                        gradient: const LinearGradient(colors: [Cores.principalEscuro, Cores.principal]),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Row(children: [
@@ -217,7 +217,7 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
           Expanded(
             child: Text(
               DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(dia) + (ehHoje ? ' · hoje' : ''),
-              style: TextStyle(fontWeight: FontWeight.w700, color: passou ? Colors.black54 : Cores.azul),
+              style: TextStyle(fontWeight: FontWeight.w700, color: passou ? Colors.black54 : Cores.principal),
             ),
           ),
           TextButton.icon(
@@ -262,7 +262,7 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
                     const Text('Calendário geral', style: TextStyle(color: Color(0xFF946A00), fontSize: 12)),
                   if (e.recorrenciaId != null)
                     Text(e.personalizado ? 'Recorrente (editado)' : 'Recorrente',
-                        style: const TextStyle(color: Cores.azul, fontSize: 12)),
+                        style: const TextStyle(color: Cores.principal, fontSize: 12)),
                 ]),
               ]),
             ),

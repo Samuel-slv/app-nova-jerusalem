@@ -58,7 +58,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void _aviso(IconData icone, String titulo, String texto) => showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          icon: Icon(icone, color: Cores.azul, size: 36),
+          icon: Icon(icone, color: Cores.principal, size: 36),
           title: Text(titulo),
           content: Text(texto),
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendi'))],

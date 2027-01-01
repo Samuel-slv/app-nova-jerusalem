@@ -73,7 +73,7 @@ class _EventosDestaqueState extends State<EventosDestaque> {
 
   Color get _texto => widget.escuro ? Colors.white : Colors.black87;
   Color get _textoFraco => widget.escuro ? Colors.white70 : Colors.black54;
-  Color get _destaque => widget.escuro ? Cores.dourado : Cores.azul;
+  Color get _destaque => widget.escuro ? Cores.douradoClaro : Cores.principal;
 
   @override
   Widget build(BuildContext context) {

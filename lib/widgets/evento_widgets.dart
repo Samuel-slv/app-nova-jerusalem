@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../models.dart';
 import '../services/auth.dart';
+import '../theme.dart';
 import 'comum.dart';
 
 /// Cartão de evento (mobile-first): bloco de horário em destaque, nome do culto forte,
@@ -101,7 +102,7 @@ class EventoCard extends StatelessWidget {
                           ],
                           if (evento.ehCulto || evento.confirmado || jaPassou)
                             Wrap(children: [
-                              if (evento.ehCulto) selo('Culto', const Color(0xFF0B2A5B), Icons.church_outlined),
+                              if (evento.ehCulto) selo('Culto', Cores.principal, Icons.church_outlined),
                               if (evento.confirmado)
                                 selo('Confirmado', const Color(0xFF15803D), Icons.verified_outlined),
                               if (jaPassou) selo('Já aconteceu', Colors.black54, Icons.history),

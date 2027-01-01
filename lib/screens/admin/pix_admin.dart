@@ -258,7 +258,7 @@ class _FormPixState extends State<_FormPix> {
 
   Widget _titulo(String t) => Padding(
         padding: const EdgeInsets.only(top: 22, bottom: 8),
-        child: Text(t, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Cores.azul)),
+        child: Text(t, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Cores.principal)),
       );
 
   @override

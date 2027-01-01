@@ -121,10 +121,10 @@ class _OfertarScreenState extends State<OfertarScreen> {
                 ChoiceChip(
                   label: Text(p.nome),
                   selected: p.id == atual?.id,
-                  selectedColor: Cores.azul,
+                  selectedColor: Cores.principal,
                   checkmarkColor: Colors.white,
                   labelStyle: TextStyle(
-                      fontSize: 15, color: p.id == atual?.id ? Colors.white : Cores.azul, fontWeight: FontWeight.w600),
+                      fontSize: 15, color: p.id == atual?.id ? Colors.white : Cores.principal, fontWeight: FontWeight.w600),
                   onSelected: (_) => setState(() => _escolhido = p),
                 ),
             ]),
@@ -203,10 +203,10 @@ class _OfertarScreenState extends State<OfertarScreen> {
           decoration: BoxDecoration(
             color: const Color(0xFFEFF4FB),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Cores.azul.withValues(alpha: 0.25)),
+            border: Border.all(color: Cores.principal.withValues(alpha: 0.25)),
           ),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.info_outline, color: Cores.azul),
+            const Icon(Icons.info_outline, color: Cores.principal),
             const SizedBox(width: 10),
             Expanded(
                 child: Text(p.mensagem.isEmpty ? _orientacaoPadrao : p.mensagem,

@@ -293,7 +293,7 @@ class _PedidosAdminState extends State<PedidosAdmin> {
                   selo(p.publico ? 'PÚBLICO' : 'PRIVADO', p.publico ? const Color(0xFF1D4ED8) : Colors.black87),
                   if (p.publico && !p.aprovadoMural) selo('AGUARDANDO APROVAÇÃO', const Color(0xFFB45309)),
                   if (p.publico && p.aprovadoMural) selo('NO MURAL', const Color(0xFF15803D)),
-                  if (p.motivo != null) selo(p.motivo!.toUpperCase(), Cores.azul),
+                  if (p.motivo != null) selo(p.motivo!.toUpperCase(), Cores.principal),
                   if (p.publico && p.orando > 0) selo('${p.orando} ORARAM', const Color(0xFF15803D)),
                 ]),
               ]),
@@ -336,7 +336,7 @@ class _PedidosAdminState extends State<PedidosAdmin> {
               ),
               IconButton(
                 tooltip: 'Ligar',
-                icon: const Icon(Icons.call, color: Cores.azul),
+                icon: const Icon(Icons.call, color: Cores.principal),
                 onPressed: () => abrirLink(context, 'tel:${p.telefone!.replaceAll(RegExp(r'[^0-9+]'), '')}'),
               ),
             ],

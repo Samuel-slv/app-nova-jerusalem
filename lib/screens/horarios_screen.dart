@@ -132,7 +132,7 @@ class _HorariosScreenState extends State<HorariosScreen> {
                           width: 64,
                           alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(color: Cores.azul, borderRadius: BorderRadius.circular(10)),
+                          decoration: BoxDecoration(color: Cores.principal, borderRadius: BorderRadius.circular(10)),
                           child: Text(horaBonita(h['hora'] as String?),
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
                         ),
@@ -164,7 +164,7 @@ class _HorariosScreenState extends State<HorariosScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
             child: Text('Semana de ${f.format(inicioSemana(hoje))} a ${f.format(fimSemana(hoje))}',
-                style: const TextStyle(color: Cores.azul, fontWeight: FontWeight.w700, fontSize: 15)),
+                style: const TextStyle(color: Cores.principal, fontWeight: FontWeight.w700, fontSize: 15)),
           ),
           for (final d in dias) ...[
             Secao('${diasSemana[d.data.weekday % 7]}, ${DateFormat('dd/MM').format(d.data)}'
@@ -178,7 +178,7 @@ class _HorariosScreenState extends State<HorariosScreen> {
                   if (e.local != null) e.local!,
                   if (!e.cultoLocal) 'Calendário geral',
                 ].join(' · '),
-                cor: catPorId(_cats, e.categoriaId)?.color ?? Cores.azul,
+                cor: catPorId(_cats, e.categoriaId)?.color ?? Cores.principal,
                 hoje: d.data == hoje,
                 onTap: () => abrirEvento(context, e, _cats),
               ),
@@ -187,7 +187,7 @@ class _HorariosScreenState extends State<HorariosScreen> {
                 hora: horaBonita(h['hora'] as String?),
                 titulo: (h['titulo'] ?? '') as String,
                 detalhe: (h['descricao'] ?? '') as String,
-                cor: Cores.azul,
+                cor: Cores.principal,
                 hoje: d.data == hoje,
               ),
           ],

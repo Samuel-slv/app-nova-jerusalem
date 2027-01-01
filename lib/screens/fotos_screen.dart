@@ -378,7 +378,7 @@ class CheckAutorizacao extends StatelessWidget {
         onChanged: (v) => aoMudar(v ?? false),
         contentPadding: EdgeInsets.zero,
         controlAffinity: ListTileControlAffinity.leading,
-        activeColor: Cores.azul,
+        activeColor: Cores.principal,
         title: Text(texto, style: const TextStyle(fontSize: 14)),
       );
 }

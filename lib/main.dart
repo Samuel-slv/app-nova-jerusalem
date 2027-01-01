@@ -99,7 +99,7 @@ class _FaltaConfigurar extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.settings_suggest, size: 64, color: Cores.azul),
+            Icon(Icons.settings_suggest, size: 64, color: Cores.principal),
             SizedBox(height: 16),
             Text('Quase lá!', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
             SizedBox(height: 8),

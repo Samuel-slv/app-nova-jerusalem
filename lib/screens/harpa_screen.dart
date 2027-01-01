@@ -189,7 +189,7 @@ class _HinoScreenState extends State<_HinoScreen> {
         // a chave faz cada hino começar do topo
         child: ListView(key: ValueKey(_i), padding: const EdgeInsets.fromLTRB(20, 20, 20, 32), children: [
           Text(h.titulo,
-              style: TextStyle(fontSize: _tamanho * 1.35, fontWeight: FontWeight.w700, color: Cores.azul)),
+              style: TextStyle(fontSize: _tamanho * 1.35, fontWeight: FontWeight.w700, color: Cores.principal)),
           const SizedBox(height: 18),
           for (final e in h.estrofes)
             if (e.startsWith('*'))

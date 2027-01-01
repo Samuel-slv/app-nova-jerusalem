@@ -64,7 +64,7 @@ class Secao extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
         child: Text(texto.toUpperCase(),
             style: const TextStyle(
-                fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: Cores.azul)),
+                fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: Cores.principal)),
       );
 }
 

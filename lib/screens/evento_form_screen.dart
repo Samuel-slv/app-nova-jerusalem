@@ -280,7 +280,7 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
           border: Border.all(color: Cores.dourado.withValues(alpha: 0.6)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(regra.descricaoLegivel, style: const TextStyle(fontWeight: FontWeight.w700, color: Cores.azulEscuro)),
+          Text(regra.descricaoLegivel, style: const TextStyle(fontWeight: FontWeight.w700, color: Cores.principalEscuro)),
           const SizedBox(height: 6),
           Text(
             datas.isEmpty
@@ -320,7 +320,7 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
               margin: const EdgeInsets.only(bottom: 18),
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Cores.azulEscuro, Cores.azul]),
+                gradient: const LinearGradient(colors: [Cores.principalEscuro, Cores.principal]),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Column(children: [

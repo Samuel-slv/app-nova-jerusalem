@@ -317,7 +317,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
           padding: const EdgeInsets.only(bottom: 10),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(r, style: const TextStyle(color: Colors.black54, fontSize: 13)),
-            SelectableText(v, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Cores.azul)),
+            SelectableText(v, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Cores.principal)),
           ]),
         );
     showDialog(
@@ -461,7 +461,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
     final usuario = p['usuario'];
     final principal = p['principal'] == true;
     if (principal && (usuario == null || !Auth.ehDono)) return null;
-    Widget botao(IconData icone, String texto, VoidCallback onTap, [Color cor = Cores.azul]) => TextButton.icon(
+    Widget botao(IconData icone, String texto, VoidCallback onTap, [Color cor = Cores.principal]) => TextButton.icon(
           style: TextButton.styleFrom(
             foregroundColor: cor,
             minimumSize: const Size(48, 44),
@@ -538,7 +538,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
                               ? Colors.grey
                               : p['principal'] == true
                                   ? Cores.dourado
-                                  : (p['ativado'] == true && p['trocar_senha'] != true ? Cores.azul : Colors.grey),
+                                  : (p['ativado'] == true && p['trocar_senha'] != true ? Cores.principal : Colors.grey),
                           child: Icon(
                               _desligado(p)
                                   ? Icons.power_settings_new

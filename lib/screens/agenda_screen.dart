@@ -251,7 +251,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
           decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: [Cores.azulEscuro, Cores.azul]),
+            gradient: LinearGradient(colors: [Cores.principalEscuro, Cores.principal]),
           ),
           child: Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -309,14 +309,14 @@ class _AgendaScreenState extends State<AgendaScreen> {
               child: Text(
                 _tituloPeriodo(),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Cores.azul),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Cores.principal),
               ),
             ),
             SegmentedButton<_Modo>(
               showSelectedIcon: false,
               style: SegmentedButton.styleFrom(
                 visualDensity: VisualDensity.compact,
-                selectedBackgroundColor: Cores.azul,
+                selectedBackgroundColor: Cores.principal,
                 selectedForegroundColor: Colors.white,
               ),
               segments: const [
@@ -337,7 +337,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
   Widget _botaoNav(IconData i, String dica, VoidCallback onTap) => Tooltip(
         message: dica,
         child: Material(
-          color: Cores.azul,
+          color: Cores.principal,
           borderRadius: BorderRadius.circular(8),
           child: InkWell(
             borderRadius: BorderRadius.circular(8),
@@ -374,7 +374,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
                 decoration: BoxDecoration(border: Border(top: borda, bottom: borda)),
                 child: Text(n,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Cores.azul)),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Cores.principal)),
               ),
             ),
         ]),
@@ -418,7 +418,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
             border: Border(right: borda, bottom: borda, left: dia.weekday == DateTime.sunday ? borda : BorderSide.none),
           ),
           foregroundDecoration:
-              sel ? BoxDecoration(border: Border.all(color: Cores.azul, width: 2)) : null,
+              sel ? BoxDecoration(border: Border.all(color: Cores.principal, width: 2)) : null,
           padding: const EdgeInsets.fromLTRB(3, 3, 3, 2),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('${dia.day}',
@@ -433,7 +433,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
               for (final e in mostrar) _chip(e),
               if (resto > 0)
                 Text('+$resto mais',
-                    style: const TextStyle(fontSize: 11, color: Cores.azul, fontWeight: FontWeight.w600)),
+                    style: const TextStyle(fontSize: 11, color: Cores.principal, fontWeight: FontWeight.w600)),
             ] else
               Wrap(spacing: 2, runSpacing: 2, children: [
                 for (final e in mostrar)
@@ -445,7 +445,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
                       borderRadius: BorderRadius.circular(3),
                     ),
                   ),
-                if (resto > 0) Text('+$resto', style: const TextStyle(fontSize: 9, color: Cores.azul)),
+                if (resto > 0) Text('+$resto', style: const TextStyle(fontSize: 9, color: Cores.principal)),
               ]),
           ]),
         ),
@@ -505,14 +505,14 @@ class _AgendaScreenState extends State<AgendaScreen> {
               Expanded(
                 child: Text(
                   DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(dia) + (ehHoje ? ' · hoje' : ''),
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: Cores.azul),
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: Cores.principal),
                 ),
               ),
               if (_podeGerenciar)
                 IconButton(
                   tooltip: 'Novo evento neste dia',
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.add_circle_outline, color: Cores.azul),
+                  icon: const Icon(Icons.add_circle_outline, color: Cores.principal),
                   onPressed: () => _novo(dia),
                 ),
             ]),
@@ -652,13 +652,13 @@ class _AgendaScreenState extends State<AgendaScreen> {
         child: Padding(
           padding: const EdgeInsets.only(bottom: 4),
           child: Row(children: [
-            Icon(i, size: 18, color: Cores.azul),
+            Icon(i, size: 18, color: Cores.principal),
             const SizedBox(width: 6),
             Expanded(
               child: Text(t,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w800, color: Cores.azul, fontSize: 14)),
+                  style: const TextStyle(fontWeight: FontWeight.w800, color: Cores.principal, fontSize: 14)),
             ),
           ]),
         ),
@@ -699,7 +699,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
         tooltip: _modoMobile == _Modo.semana ? 'Semana anterior' : 'Mês anterior',
         iconSize: 28,
         onPressed: () => _moverMobile(-1),
-        icon: const Icon(Icons.chevron_left, color: Cores.azul),
+        icon: const Icon(Icons.chevron_left, color: Cores.principal),
       ),
       Expanded(
         child: Text(
@@ -707,14 +707,14 @@ class _AgendaScreenState extends State<AgendaScreen> {
           textAlign: TextAlign.center,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Cores.azul),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Cores.principal),
         ),
       ),
       IconButton(
         tooltip: _modoMobile == _Modo.semana ? 'Próxima semana' : 'Próximo mês',
         iconSize: 28,
         onPressed: () => _moverMobile(1),
-        icon: const Icon(Icons.chevron_right, color: Cores.azul),
+        icon: const Icon(Icons.chevron_right, color: Cores.principal),
       ),
       TextButton(
         style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -728,7 +728,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
           _modoMobile = _modoMobile == _Modo.semana ? _Modo.mes : _Modo.semana;
           _mes = DateTime(_selecionado.year, _selecionado.month);
         }),
-        icon: Icon(_modoMobile == _Modo.semana ? Icons.calendar_month : Icons.view_week_outlined, color: Cores.azul),
+        icon: Icon(_modoMobile == _Modo.semana ? Icons.calendar_month : Icons.view_week_outlined, color: Cores.principal),
       ),
     ]);
   }
@@ -778,7 +778,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
                   label: '${DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(dia)}, '
                       '${evs.isEmpty ? 'sem eventos' : '${evs.length} evento(s)'}',
                   child: Material(
-                    color: sel ? Cores.azul : Colors.white,
+                    color: sel ? Cores.principal : Colors.white,
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
@@ -837,7 +837,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
             Expanded(
               child: Text(n,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Cores.azul)),
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Cores.principal)),
             ),
         ]),
         const SizedBox(height: 4),
@@ -870,7 +870,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
                               height: 30,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: sel ? Cores.azul : null,
+                                color: sel ? Cores.principal : null,
                                 shape: BoxShape.circle,
                                 border: ehHoje && !sel ? Border.all(color: Cores.dourado, width: 2) : null,
                               ),
@@ -990,7 +990,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
               header: true,
               child: Text(
                 DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(dia),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Cores.azul),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Cores.principal),
               ),
             ),
           ),
@@ -998,7 +998,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
             IconButton(
               tooltip: 'Novo evento neste dia',
               onPressed: () => _novo(dia),
-              icon: const Icon(Icons.add_circle_outline, color: Cores.azul),
+              icon: const Icon(Icons.add_circle_outline, color: Cores.principal),
             ),
         ]),
       ),
@@ -1048,7 +1048,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
           Expanded(
             child: Text(
               DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(_selecionado).toUpperCase(),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: Cores.azul),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1.1, color: Cores.principal),
             ),
           ),
           if (_podeGerenciar)

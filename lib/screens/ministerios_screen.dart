@@ -104,7 +104,7 @@ class _MinisteriosScreenState extends State<MinisteriosScreen> {
                     child: ExpansionTile(
                       shape: const Border(),
                       leading: CircleAvatar(
-                        backgroundColor: Cores.azul,
+                        backgroundColor: Cores.principal,
                         child: Text(_inicial(m['nome'] as String?),
                             style: const TextStyle(color: Colors.white)),
                       ),

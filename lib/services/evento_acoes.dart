@@ -81,12 +81,12 @@ class AvisoAzul extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(0xFFEFF4FB),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Cores.azul.withValues(alpha: 0.25)),
+          border: Border.all(color: Cores.principal.withValues(alpha: 0.25)),
         ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icone, size: 20, color: Cores.azul),
+          Icon(icone, size: 20, color: Cores.principal),
           const SizedBox(width: 10),
-          Expanded(child: Text(texto, style: const TextStyle(fontSize: 13.5, color: Cores.azul, height: 1.35))),
+          Expanded(child: Text(texto, style: const TextStyle(fontSize: 13.5, color: Cores.principal, height: 1.35))),
         ]),
       );
 }

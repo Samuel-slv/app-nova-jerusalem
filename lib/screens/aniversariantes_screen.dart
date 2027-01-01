@@ -114,7 +114,7 @@ class _AniversariantesScreenState extends State<AniversariantesScreen> {
         const SizedBox(height: 18),
         Text(_meses[_mes - 1],
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Cores.azul)),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Cores.principal)),
         const SizedBox(height: 8),
         if (doMes.isEmpty)
           const Vazio(texto: 'Nenhum aniversariante neste mês.', icone: Icons.cake_outlined),
@@ -138,7 +138,7 @@ class _AniversariantesScreenState extends State<AniversariantesScreen> {
             height: 56,
             alignment: Alignment.center,
             clipBehavior: Clip.antiAlias,
-            decoration: const BoxDecoration(color: Cores.azul, shape: BoxShape.circle),
+            decoration: const BoxDecoration(color: Cores.principal, shape: BoxShape.circle),
             child: p['caminho'] == null
                 ? inicial
                 : Image.network(Db.linkArquivo(p['caminho'] as String),
@@ -180,14 +180,14 @@ class _BotaoMes extends StatelessWidget {
         label: '$nome, $quantos',
         excludeSemantics: true,
         child: Material(
-          color: marcado ? Cores.azul : Colors.white,
+          color: marcado ? Cores.principal : Colors.white,
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
             onTap: onTap,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
               Text(nome.substring(0, 3),
-                  style: TextStyle(fontWeight: FontWeight.w700, color: marcado ? Colors.white : Cores.azul)),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: marcado ? Colors.white : Cores.principal)),
               Text(quantos == 0 ? '–' : '$quantos',
                   style: TextStyle(fontSize: 12, color: marcado ? Colors.white70 : Colors.black54)),
             ]),

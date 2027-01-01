@@ -228,7 +228,7 @@ class _LeituraScreenState extends State<LeituraScreen> {
                 padding: const EdgeInsets.only(left: 8, bottom: 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${widget.livro.nome} $_cap',
-                      style: TextStyle(fontSize: _tamanho * 1.4, fontWeight: FontWeight.w700, color: Cores.azul)),
+                      style: TextStyle(fontSize: _tamanho * 1.4, fontWeight: FontWeight.w700, color: Cores.principal)),
                   if (titulo != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),

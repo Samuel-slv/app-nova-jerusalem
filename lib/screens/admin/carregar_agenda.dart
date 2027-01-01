@@ -66,7 +66,7 @@ class _CartaoAgenda2027State extends State<CartaoAgenda2027> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Icon(pronto ? Icons.check_circle : Icons.event_available,
-                color: pronto ? const Color(0xFF15803D) : Cores.azul, size: 28),
+                color: pronto ? const Color(0xFF15803D) : Cores.principal, size: 28),
             const SizedBox(width: 10),
             Expanded(
               child: Text(pronto ? _resultado! : 'A agenda 2027 ainda não está no app',

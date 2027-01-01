@@ -73,7 +73,7 @@ class _NovaSenhaScreenState extends State<NovaSenhaScreen> {
         max: 440,
         child: AutofillGroup(
           child: ListView(padding: const EdgeInsets.all(24), children: [
-            const Icon(Icons.lock_reset, size: 64, color: Cores.azul),
+            const Icon(Icons.lock_reset, size: 64, color: Cores.principal),
             const SizedBox(height: 8),
             Text(
               widget.primeiroLogin

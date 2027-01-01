@@ -42,8 +42,8 @@ class _ContatoScreenState extends State<ContatoScreen> {
               surfaceTintColor: Colors.white,
               child: ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: (cor ?? Cores.azul).withValues(alpha: 0.12),
-                  child: Icon(i, color: cor ?? Cores.azul),
+                  backgroundColor: (cor ?? Cores.principal).withValues(alpha: 0.12),
+                  child: Icon(i, color: cor ?? Cores.principal),
                 ),
                 title: Text(titulo),
                 subtitle: Text(valor),
@@ -65,7 +65,7 @@ class _ContatoScreenState extends State<ContatoScreen> {
               children: [
                 Container(
                   padding: const EdgeInsets.all(24),
-                  color: Cores.azul,
+                  color: Cores.principal,
                   child: Column(children: [
                     Container(
                       width: 110,
@@ -78,7 +78,7 @@ class _ContatoScreenState extends State<ContatoScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(Config.nomeCampo,
-                        style: TextStyle(color: Cores.dourado, fontWeight: FontWeight.bold, letterSpacing: 1)),
+                        style: TextStyle(color: Cores.douradoClaro, fontWeight: FontWeight.bold, letterSpacing: 1)),
                     const Text(Config.nomeCongregacao,
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w600)),

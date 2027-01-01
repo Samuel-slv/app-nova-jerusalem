@@ -257,8 +257,8 @@ class _ComoFunciona extends StatelessWidget {
       surfaceTintColor: Colors.white,
       child: const ExpansionTile(
         shape: Border(),
-        leading: Icon(Icons.info_outline, color: Cores.azul),
-        title: Text('Como funciona', style: TextStyle(fontWeight: FontWeight.w700, color: Cores.azul)),
+        leading: Icon(Icons.info_outline, color: Cores.principal),
+        title: Text('Como funciona', style: TextStyle(fontWeight: FontWeight.w700, color: Cores.principal)),
         childrenPadding: EdgeInsets.fromLTRB(16, 0, 16, 14),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -557,7 +557,7 @@ class _RecorrenciaFormScreenState extends State<RecorrenciaFormScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(children: [
-                    const Icon(Icons.event, size: 18, color: Cores.azul),
+                    const Icon(Icons.event, size: 18, color: Cores.principal),
                     const SizedBox(width: 8),
                     Text(f.format(d)),
                   ]),

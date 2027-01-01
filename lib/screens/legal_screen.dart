@@ -185,7 +185,7 @@ class _LegalScreenState extends State<LegalScreen> {
                       Semantics(
                         header: true,
                         child: Text(s.titulo,
-                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Cores.azul)),
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Cores.principal)),
                       ),
                       const SizedBox(height: 6),
                       for (final l in s.linhas)

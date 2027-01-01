@@ -7,7 +7,7 @@ import re
 NOME_CURTO = "Nova Jerusalém"
 NOME_LONGO = "AD3 CIADSETA · Congregação Nova Jerusalém"
 DESCRICAO = "App da Congregação Nova Jerusalém — AD3 CIADSETA"
-COR = "#0B2A5B"
+COR = "#1F5E1E"
 
 # ---------- Android (só se a pasta existir; hoje o projeto é só site) ----------
 m = pathlib.Path("android/app/src/main/AndroidManifest.xml")

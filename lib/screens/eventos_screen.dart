@@ -131,7 +131,7 @@ class _EventosScreenState extends State<EventosScreen> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Cores.azulEscuro, Cores.azul]),
+                gradient: const LinearGradient(colors: [Cores.principalEscuro, Cores.principal]),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Row(children: [
@@ -228,7 +228,7 @@ class _EventosScreenState extends State<EventosScreen> {
         header: true,
         child: Text(
           DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(d).toUpperCase() + extra.toUpperCase(),
-          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Cores.azul),
+          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: Cores.principal),
         ),
       ),
     );
@@ -296,7 +296,7 @@ class _CartaoEvento extends StatelessWidget {
                 Text(e.titulo, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, height: 1.2)),
                 const SizedBox(height: 4),
                 Row(children: [
-                  const Icon(Icons.schedule, size: 16, color: Cores.azul),
+                  const Icon(Icons.schedule, size: 16, color: Cores.principal),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Text(
@@ -306,7 +306,7 @@ class _CartaoEvento extends StatelessWidget {
                               (ate == null ? '' : ' a ${DateFormat('EEEE, dd/MM', 'pt_BR').format(ate!)}'),
                         e.horario,
                       ].join(' · '),
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Cores.azul),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Cores.principal),
                     ),
                   ),
                 ]),
