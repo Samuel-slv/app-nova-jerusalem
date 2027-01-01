@@ -92,54 +92,50 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final largura = MediaQuery.sizeOf(context).width;
-    final largo = largura >= 860;
-    final marca = Container(
-      decoration: const BoxDecoration(
-          gradient: LinearGradient(
-              begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF143A6B), Cores.azulEscuro])),
-      child: CustomPaint(
-        painter: _DesenhoIgreja(),
-        child: Padding(
-          padding: EdgeInsets.all(largo ? 36 : 22),
-          child: largo
-              ? const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [_Logo(72), SizedBox(height: 40), _Nome(30)])
-              : const Row(children: [_Logo(60), SizedBox(width: 16), Expanded(child: _Nome(20))]),
-        ),
+    final tela = MediaQuery.sizeOf(context);
+    final largo = tela.width >= 860;
+    final form = Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(horizontal: largo ? 48 : 24, vertical: 28),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: _formulario()),
       ),
     );
-    final form = Padding(padding: EdgeInsets.all(largo ? 42 : 24), child: _formulario());
-    return Scaffold(
-      backgroundColor: Cores.azulEscuro,
-      body: Container(
-        decoration: const BoxDecoration(
-            gradient: RadialGradient(
-                center: Alignment(-0.6, 0.4), radius: 1.1, colors: [Color(0xFF1D4E89), Cores.azulEscuro])),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(largo ? 32 : 16),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: largo ? 930 : 460),
-                child: Material(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  clipBehavior: Clip.antiAlias,
-                  child: largo
-                      ? IntrinsicHeight(
-                          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                            Expanded(flex: 46, child: marca),
-                            Expanded(flex: 54, child: form),
-                          ]),
-                        )
-                      : Column(mainAxisSize: MainAxisSize.min, children: [marca, form]),
+    return Theme(
+      data: Theme.of(context)
+          .copyWith(colorScheme: ColorScheme.fromSeed(seedColor: _Verde.fachada, primary: _Verde.escuro)),
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: largo
+            ? Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(
+                  flex: 52,
+                  child: CustomPaint(
+                    painter: const _Fachada(),
+                    child: const Padding(
+                      padding: EdgeInsets.all(44),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        _Logo(76),
+                        SizedBox(width: 20),
+                        Expanded(child: Padding(padding: EdgeInsets.only(top: 8), child: _Nome(34))),
+                      ]),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
-        ),
+                Expanded(flex: 48, child: form),
+              ])
+            : Column(children: [
+                CustomPaint(
+                  painter: const _Listas(),
+                  child: const SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(20, 20, 20, 58),
+                      child: Row(children: [_Logo(60), SizedBox(width: 16), Expanded(child: _Nome(22))]),
+                    ),
+                  ),
+                ),
+                Expanded(child: form),
+              ]),
       ),
     );
   }
@@ -148,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
     Widget rotulo(String t) => ExcludeSemantics(
         child: Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Text(t, style: const TextStyle(fontWeight: FontWeight.w600, color: Cores.azulEscuro))));
+            child: Text(t, style: const TextStyle(fontWeight: FontWeight.w600, color: _Verde.maisEscuro))));
     InputDecoration caixa([String? dica]) {
       final b = OutlineInputBorder(
           borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF8592A6)));
@@ -158,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return AutofillGroup(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Acessar o painel',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Cores.azulEscuro)),
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: _Verde.maisEscuro)),
         const SizedBox(height: 4),
         const Text('Acesso restrito ao pastor e à liderança', style: TextStyle(color: Color(0xFF55637A))),
         const SizedBox(height: 22),
@@ -208,7 +204,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 22),
         FilledButton(
           style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF1857B6), minimumSize: const Size.fromHeight(48)),
+              backgroundColor: _Verde.escuro, minimumSize: const Size.fromHeight(48)),
           onPressed: _carregando ? null : _entrar,
           child: _carregando
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -243,6 +239,7 @@ class _Logo extends StatelessWidget {
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
         child: Image.asset('assets/logo_ad3.png',
+            color: _Verde.escuro,
             semanticLabel: 'Logo AD3', errorBuilder: (_, __, ___) => const SizedBox()),
       );
 }
@@ -256,7 +253,7 @@ class _Nome extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const Text('ÁREA DA LIDERANÇA',
-              style: TextStyle(color: Color(0xFFF0C95A), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
+              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
           const SizedBox(height: 8),
           Text('AD3 Jerusalém',
               style: TextStyle(color: Colors.white, fontSize: tamanho, fontWeight: FontWeight.w700, height: 1.2)),
@@ -264,40 +261,94 @@ class _Nome extends StatelessWidget {
       );
 }
 
-/// Igreja em traços no pé do quadro azul (só quando há espaço)
-class _DesenhoIgreja extends CustomPainter {
+/// Cores da fachada da Nova Jerusalém
+class _Verde {
+  static const fachada = Color(0xFF2F7D2B);
+  static const escuro = Color(0xFF1F5E1E);
+  static const maisEscuro = Color(0xFF17491A);
+}
+
+/// Faixas verdes, umas mais escuras, separadas por listas brancas (como a parede da igreja)
+void _faixas(Canvas canvas, Rect r, double alturaFaixa, double lista) {
+  const tons = [_Verde.fachada, _Verde.escuro, _Verde.fachada, _Verde.fachada, _Verde.maisEscuro];
+  canvas.save();
+  canvas.clipRect(r);
+  var i = 0;
+  for (var y = r.top; y < r.bottom; y += alturaFaixa, i++) {
+    canvas.drawRect(Rect.fromLTWH(r.left, y, r.width, alturaFaixa + 1), Paint()..color = tons[i % tons.length]);
+    if (i > 0) canvas.drawRect(Rect.fromLTWH(r.left, y, r.width, lista), Paint()..color = Colors.white);
+  }
+  canvas.restore();
+}
+
+/// Celular: cabeçalho verde com as listas no pé
+class _Listas extends CustomPainter {
+  const _Listas();
   @override
   void paint(Canvas canvas, Size s) {
-    if (s.height < 360) return;
-    final w = s.width, chao = s.height - 24, cx = w * 0.56, u = w / 430;
-    final azul = Paint()
-      ..color = const Color(0x997FA8D0)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final ouro = Paint()
-      ..color = const Color(0xCCC9A227)
-      ..strokeWidth = 1.5;
-    canvas.drawCircle(Offset(cx + 40 * u, chao - 90 * u), 86 * u, Paint()..color = const Color(0x336FA8DC));
-    void linha(double x1, double y1, double x2, double y2, Paint p) =>
-        canvas.drawLine(Offset(cx + x1 * u, chao - y1 * u), Offset(cx + x2 * u, chao - y2 * u), p);
-    for (final (meia, topo, beiral) in [(135.0, 130.0, 52.0), (100.0, 113.0, 57.0), (66.0, 96.0, 57.0)]) {
-      for (final lado in [-1.0, 1.0]) {
-        linha(0, topo, meia * lado, beiral, azul);
-        linha(meia * lado, beiral, meia * lado, 0, azul);
-      }
-    }
-    final porta = Path()
-      ..moveTo(cx - 33 * u, chao)
-      ..lineTo(cx - 33 * u, chao - 40 * u)
-      ..arcToPoint(Offset(cx + 33 * u, chao - 40 * u), radius: Radius.circular(33 * u))
-      ..lineTo(cx + 33 * u, chao);
-    canvas.drawPath(porta, azul);
-    linha(0, 0, 0, 73, azul);
-    linha(0, 122, 0, 176, ouro);
-    linha(-15, 160, 15, 160, ouro);
-    canvas.drawLine(Offset(0, chao), Offset(w, chao), ouro);
+    canvas.drawRect(Offset.zero & s, Paint()..color = _Verde.fachada);
+    _faixas(canvas, Rect.fromLTRB(0, s.height - 39, s.width, s.height), 13, 2);
+    canvas.drawRect(Rect.fromLTWH(0, s.height - 39, s.width, 2), Paint()..color = Colors.white);
   }
 
   @override
-  bool shouldRepaint(_DesenhoIgreja _) => false;
+  bool shouldRepaint(_Listas _) => false;
+}
+
+/// Computador: a frente da igreja
+class _Fachada extends CustomPainter {
+  const _Fachada();
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width, h = s.height;
+    void caixa(double x, double y, double l, double a, Color c) =>
+        canvas.drawRect(Rect.fromLTWH(x, y, l, a), Paint()..color = c);
+    caixa(0, 0, w, h, _Verde.escuro);
+    if (h < 420) return;
+    // u: tamanho do desenho; cabe na largura e sobra lugar para o nome em cima
+    final u = (w / 640).clamp(0.0, (h - 190) / 400), chao = h - 56 * u, x0 = (w - 560 * u) / 2;
+    double x(double v) => x0 + v * u;
+    double y(double v) => chao - v * u;
+    canvas.drawCircle(Offset(x(300), y(190)), 250 * u, Paint()..color = const Color(0x1FFFFFFF));
+    // parede branca do templo, com janelas
+    caixa(x(0), y(190), 260 * u, 190 * u, const Color(0xFFF4F6F2));
+    caixa(x(0), y(214), 260 * u, 24 * u, const Color(0xFF8C9489));
+    for (final v in [24.0, 104.0]) {
+      caixa(x(v), y(130), 58 * u, 74 * u, const Color(0xFF26332B));
+      caixa(x(v + 28), y(130), 2 * u, 74 * u, const Color(0xFFF4F6F2));
+    }
+    // pórtico verde com as listas brancas
+    _faixas(canvas, Rect.fromLTRB(x(190), y(274), x(540), chao), 34 * u, 2.5 * u);
+    caixa(x(190), y(340), 350 * u, 66 * u, _Verde.fachada);
+    caixa(x(190), y(274), 350 * u, 2.5 * u, Colors.white);
+    final letreiro = TextPainter(
+      text: TextSpan(
+          text: 'ASSEMBLEIA DE DEUS',
+          style: TextStyle(color: Colors.white, fontSize: 24 * u, fontWeight: FontWeight.w700, letterSpacing: 1.5 * u)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    letreiro.paint(canvas, Offset(x(365) - letreiro.width / 2, y(307) - letreiro.height / 2));
+    // entrada: parede branca com a cruz, marquise e portas de vidro
+    caixa(x(275), y(274), 180 * u, 274 * u, Colors.white);
+    caixa(x(362), y(258), 6 * u, 64 * u, const Color(0xFFC9A227));
+    caixa(x(347), y(240), 36 * u, 6 * u, const Color(0xFFC9A227));
+    caixa(x(262), y(178), 206 * u, 30 * u, const Color(0xFF15191A));
+    caixa(x(286), y(140), 158 * u, 140 * u, const Color(0xFF26332B));
+    for (final v in [324.0, 364.0, 404.0]) {
+      caixa(x(v), y(140), 2 * u, 140 * u, const Color(0xFFB9C4BB));
+    }
+    // gramado e calçada
+    caixa(0, chao, w, h - chao, _Verde.maisEscuro);
+    canvas.drawPath(
+        Path()..addPolygon([Offset(x(286), chao), Offset(x(444), chao), Offset(x(480), h), Offset(x(250), h)], true),
+        Paint()..color = const Color(0xFFD5DAD3));
+    final folha = Paint()..color = const Color(0xFF4C9A3F);
+    for (final v in [20.0, 52.0, 88.0, 212.0, 242.0, 478.0, 508.0]) {
+      canvas.drawArc(Rect.fromCircle(center: Offset(x(v), chao), radius: 20 * u), 3.1416, 3.1416, true, folha);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Fachada _) => false;
 }
