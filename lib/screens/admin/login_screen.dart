@@ -242,8 +242,8 @@ class _Logo extends StatelessWidget {
         height: lado,
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-        child: Image.asset('assets/logo.png',
-            semanticLabel: 'Logo Nova Jerusalém', errorBuilder: (_, __, ___) => const SizedBox()),
+        child: Image.asset('assets/logo_ad3.png',
+            semanticLabel: 'Logo AD3', errorBuilder: (_, __, ___) => const SizedBox()),
       );
 }
 
@@ -258,7 +258,7 @@ class _Nome extends StatelessWidget {
           const Text('ÁREA DA LIDERANÇA',
               style: TextStyle(color: Color(0xFFF0C95A), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
           const SizedBox(height: 8),
-          Text('AD3 Nova Jerusalém',
+          Text('AD3 Jerusalém',
               style: TextStyle(color: Colors.white, fontSize: tamanho, fontWeight: FontWeight.w700, height: 1.2)),
         ],
       );
