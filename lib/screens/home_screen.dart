@@ -60,7 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final String titulo;
     final List<String> passos;
     if (info.ios) {
-      titulo = 'Instalar no iPhone / iPad';
+      titulo = 'Instalar site no iPhone / iPad';
       passos = info.safari
           ? [
               'Toque no botão Compartilhar (o quadrado com a seta para cima), na barra do Safari.',
@@ -71,19 +71,12 @@ class _HomeScreenState extends State<HomeScreen> {
               'Abra este endereço no Safari (no iPhone, a instalação só funciona pelo Safari).',
               'Toque em Compartilhar e depois em "Adicionar à Tela de Início".',
             ];
-    } else if (info.android) {
-      titulo = 'Instalar no Android';
+    } else {
+      titulo = 'Instalar site no Android';
       passos = [
         'No Chrome, toque no menu ⋮ (três pontinhos, no canto de cima).',
         'Toque em "Instalar app" ou "Adicionar à tela inicial".',
-        'Confirme. O ícone da Nova Jerusalém aparece na tela inicial e abre como aplicativo.',
-      ];
-    } else {
-      titulo = 'Instalar no computador';
-      passos = [
-        'No Chrome ou no Edge, clique no ícone de instalar na barra de endereço (um monitor com uma seta).',
-        'Ou abra o menu do navegador e escolha "Instalar Nova Jerusalém" / "Instalar este site como aplicativo".',
-        'O site passa a abrir em janela própria, como um aplicativo.',
+        'Confirme. O ícone da Nova Jerusalém aparece na tela inicial e abre o site direto.',
       ];
     }
     showDialog(
@@ -121,8 +114,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _Item('Ofertar', Icons.volunteer_activism_outlined, () => _abrir(const OfertarScreen())),
       _Item('Ministérios', Icons.groups_outlined, () => _abrir(const MinisteriosScreen())),
       _Item('Fale Conosco', Icons.mail_outline, () => _abrir(const ContatoScreen())),
-      if (kIsWeb && !(pwaInfo()?.instalado ?? true))
-        _Item(pwaInfo()?.rotulo ?? 'Instalar aplicativo', Icons.install_mobile, _instalar),
+      if (_podeInstalar)
+        _Item('Instalar site', Icons.install_mobile, _instalar),
     ];
 
     return Scaffold(
@@ -149,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SafeArea(
           child: Column(children: [
             _topo(),
-            if (_mostrarFaixaInstalar) _faixaInstalar(),
+            if (_podeInstalar && !_fecharFaixaInstalar) _faixaInstalar(),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -190,10 +183,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Celular, no navegador e ainda sem o site instalado
-  bool get _mostrarFaixaInstalar {
-    if (!kIsWeb || _fecharFaixaInstalar) return false;
-    final info = pwaInfo();
+  /// Celular ou tablet, no navegador e ainda sem o site instalado (no computador não aparece)
+  bool get _podeInstalar {
+    final info = kIsWeb ? pwaInfo() : null;
     return info != null && info.movel && !info.instalado;
   }
 
@@ -207,7 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const Icon(Icons.install_mobile, color: Colors.black, size: 22),
               const SizedBox(width: 10),
               const Expanded(
-                child: Text('Instalar no celular',
+                child: Text('Instalar site',
                     style: TextStyle(color: Colors.black, fontSize: 15, fontWeight: FontWeight.w700)),
               ),
               IconButton(

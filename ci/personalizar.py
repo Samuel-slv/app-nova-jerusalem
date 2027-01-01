@@ -53,7 +53,9 @@ if "pwaInstalar" not in h:
     window.pwaInfo = function () {
       var ua = navigator.userAgent || '';
       var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      var android = /android/i.test(ua);
+      // tablet Android que se apresenta como computador: Linux com tela de toque como entrada principal
+      var android = /android/i.test(ua) || (/linux/i.test(ua) && navigator.maxTouchPoints > 0 &&
+                    window.matchMedia('(pointer: coarse)').matches);
       var instalado = window.matchMedia('(display-mode: standalone)').matches ||
                       window.navigator.standalone === true || !!window.__pwaInstalado;
       var safari = ios && /safari/i.test(ua) && !/crios|fxios|edgios|opios|gsa/i.test(ua);
