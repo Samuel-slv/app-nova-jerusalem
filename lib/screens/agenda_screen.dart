@@ -16,7 +16,7 @@ import 'evento_form_screen.dart';
 
 export '../widgets/evento_widgets.dart' show EventoCard, EventoDetalhes;
 
-/// Agenda do Campo — calendário do mês com os eventos escritos dentro dos dias
+/// Agenda da congregação, do campo ou as duas juntas — calendário do mês com os eventos escritos dentro dos dias
 /// (cor = tipo de culto) e visão da semana.
 ///
 /// [gerenciar] = true só quando aberta pela Área da Liderança: mostra "Novo evento",
@@ -24,9 +24,22 @@ export '../widgets/evento_widgets.dart' show EventoCard, EventoDetalhes;
 /// Atualiza sozinha quando a liderança muda algo (tempo real).
 class AgendaScreen extends StatefulWidget {
   final bool gerenciar;
-  const AgendaScreen({super.key, this.gerenciar = false});
+
+  /// Só os eventos da nossa congregação, só os do campo, ou todos (painel)
+  final AgendaDe de;
+  const AgendaScreen({super.key, this.gerenciar = false, this.de = AgendaDe.todos});
   @override
   State<AgendaScreen> createState() => _AgendaScreenState();
+}
+
+enum AgendaDe {
+  todos('Agenda e eventos'),
+  congregacao('Agenda da Congregação'),
+  campo('Agenda do Campo');
+
+  final String titulo;
+  const AgendaDe(this.titulo);
+  bool mostra(Evento e) => this == todos || e.daCongregacao == (this == congregacao);
 }
 
 enum _Modo { mes, semana }
@@ -76,8 +89,14 @@ class _AgendaScreenState extends State<AgendaScreen> {
       });
     }
     try {
-      final cats = await Db.categorias();
-      final evs = await Db.eventos(desde: DateTime.now().subtract(const Duration(days: 400)));
+      var cats = await Db.categorias();
+      final evs = (await Db.eventos(desde: DateTime.now().subtract(const Duration(days: 400))))
+          .where(widget.de.mostra)
+          .toList();
+      if (widget.de != AgendaDe.todos) {
+        final usadas = {for (final e in evs) e.categoriaId}; // legenda só com as cores desta agenda
+        cats = cats.where((c) => usadas.contains(c.id)).toList();
+      }
       _porDia.clear();
       for (final e in evs) {
         _porDia.putIfAbsent(chaveDia(e.data), () => []).add(e);
@@ -182,7 +201,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
     // Celular (< 680 px): experiência própria. Computador/tablet: grade do mês da referência.
     final celular = MediaQuery.sizeOf(context).width < 680;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.gerenciar ? 'Agenda e eventos' : 'Agenda do Campo')),
+      appBar: AppBar(title: Text(widget.de.titulo)),
       floatingActionButton: celular && _podeGerenciar && !_carregando
           ? FloatingActionButton.extended(
               onPressed: () => _novo(),
@@ -240,11 +259,11 @@ class _AgendaScreenState extends State<AgendaScreen> {
             runSpacing: 8,
             spacing: 8,
             children: [
-              const Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.calendar_month, color: Colors.white),
-                SizedBox(width: 8),
-                Text('Agenda do Campo',
-                    style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.calendar_month, color: Colors.white),
+                const SizedBox(width: 8),
+                Text(widget.de.titulo,
+                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
               ]),
               if (_podeGerenciar)
                 Row(mainAxisSize: MainAxisSize.min, children: [

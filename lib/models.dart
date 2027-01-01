@@ -106,6 +106,14 @@ class Evento {
     this.personalizado = false,
   });
 
+  /// É da nossa congregação (o resto é do campo)? Decide pelo local escrito no evento;
+  /// sem local, vale a programação recorrente, que é sempre da congregação.
+  bool get daCongregacao {
+    final l = (local ?? '').toLowerCase().trim();
+    if (l.isEmpty) return recorrenciaId != null;
+    return RegExp('jerusal|jerus[áà]l').hasMatch(l) || RegExp(r'^congre(ga)?ç[ãa]o$').hasMatch(l);
+  }
+
   factory Evento.fromMap(Map<String, dynamic> m) {
     final d = DateTime.parse(m['data'] as String);
     return Evento(

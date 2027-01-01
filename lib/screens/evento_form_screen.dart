@@ -333,7 +333,7 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
                 Text(_editando ? 'Editar evento' : 'Novo evento',
                     style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 2),
-                const Text('Agenda do Campo · AD3 CIADSETA',
+                const Text('Agenda · AD3 CIADSETA',
                     style: TextStyle(color: Colors.white70, fontSize: 13)),
                 const SizedBox(height: 12),
                 Container(
@@ -444,6 +444,8 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
               decoration: const InputDecoration(
                 labelText: 'Local',
                 hintText: 'Ex.: Templo Sede, Congregação Nova Jerusalém',
+                helperText: 'Com "Nova Jerusalém" aparece na Agenda da Congregação. Outro local, na do Campo.',
+                helperMaxLines: 2,
               ),
             ),
             const SizedBox(height: 14),

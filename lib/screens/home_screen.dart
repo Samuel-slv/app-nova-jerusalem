@@ -112,7 +112,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final itens = <_Item>[
       _Item('Horário dos Cultos', Icons.access_time, () => _abrir(const HorariosScreen())),
       _Item('Eventos', Icons.event_note_outlined, () => _abrir(const EventosScreen())),
-      _Item('Agenda do Campo', Icons.calendar_month_outlined, () => _abrir(const AgendaScreen())),
+      _Item('Agenda da Congregação', Icons.church_outlined,
+          () => _abrir(const AgendaScreen(de: AgendaDe.congregacao))),
+      _Item('Agenda do Campo', Icons.calendar_month_outlined, () => _abrir(const AgendaScreen(de: AgendaDe.campo))),
       _Item('Pedidos de Oração', Icons.front_hand_outlined, () => _abrir(const OracaoScreen())),
       _Item('Bíblia', Icons.menu_book_outlined, () => _abrir(const BibliaScreen())),
       _Item('Harpa Cristã', Icons.music_note_outlined, () => _abrir(const HarpaScreen())),

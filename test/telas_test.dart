@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nova_jerusalem/config.dart';
+import 'package:nova_jerusalem/models.dart';
 import 'package:nova_jerusalem/screens/harpa_screen.dart';
 import 'package:nova_jerusalem/screens/localizacao_screen.dart';
 import 'package:nova_jerusalem/util/imagem.dart';
@@ -47,5 +48,18 @@ void main() {
       if (x.estrofes.isNotEmpty) expect(livres, contains(x.autor), reason: '${x.numero}');
     }
     expect(h.where((x) => x.estrofes.isNotEmpty).length, 62);
+  });
+
+  test('separa a agenda da congregação e a do campo pelo local', () {
+    Evento ev(String? local, {int? rec}) =>
+        Evento(id: 1, titulo: 'x', categoriaId: null, data: DateTime(2027), local: local, recorrenciaId: rec);
+    for (final l in ['Nova Jerusalém', 'Congreção nova Jerusálen', 'Congreção nova jerusalém', 'congreção', 'Congregação']) {
+      expect(ev(l).daCongregacao, isTrue, reason: l);
+    }
+    for (final l in ['Sede', null, '', 'A confirmar', 'Filadélfia', 'Congregação Monte Sinai']) {
+      expect(ev(l).daCongregacao, isFalse, reason: '$l');
+    }
+    expect(ev(null, rec: 2).daCongregacao, isTrue);
+    expect(ev('Sede', rec: 2).daCongregacao, isFalse); // culto transferido para a Sede
   });
 }
