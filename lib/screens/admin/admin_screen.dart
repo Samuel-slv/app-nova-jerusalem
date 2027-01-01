@@ -41,7 +41,22 @@ class AdminScreen extends StatelessWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Área da Liderança')),
+      appBar: AppBar(
+        title: const Text('Área da Liderança'),
+        actions: [
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(48, 48)),
+            onPressed: () async {
+              if (!await confirmar(context, 'Sair da Área da Liderança?', sim: 'Sair')) return;
+              await Auth.sair();
+              if (context.mounted) Navigator.pop(context);
+            },
+            icon: const Icon(Icons.logout, size: 20),
+            label: const Text('Sair'),
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
       body: Centralizado(
         child: ListView(
           padding: const EdgeInsets.only(bottom: 24),
@@ -94,40 +109,6 @@ class AdminScreen extends StatelessWidget {
             const Secao('Privacidade'),
             item(Icons.privacy_tip_outlined, 'Privacidade e termos', 'O que o site informa às pessoas (LGPD)',
                 () => Navigator.pushNamed(context, '/privacidade'), cor: Colors.black54),
-            const SizedBox(height: 16),
-            Center(
-              child: TextButton.icon(
-                onPressed: () async {
-                  await Auth.sair();
-                  if (context.mounted) Navigator.pop(context);
-                },
-                icon: const Icon(Icons.logout),
-                label: const Text('Sair da área da liderança'),
-              ),
-            ),
-            Center(
-              child: TextButton.icon(
-                onPressed: () async {
-                  if (!await confirmar(
-                      context,
-                      'Excluir a sua conta? Você sai da lista de acesso e o seu login é apagado. '
-                      'Isso não pode ser desfeito.',
-                      sim: 'Excluir conta')) {
-                    return;
-                  }
-                  final erro = await Auth.excluirMinhaConta();
-                  if (!context.mounted) return;
-                  if (erro != null) {
-                    mostrarMsg(context, erro);
-                  } else {
-                    mostrarMsg(context, 'Conta excluída.');
-                    Navigator.pop(context);
-                  }
-                },
-                icon: const Icon(Icons.person_off_outlined, color: Color(0xFFC62828)),
-                label: const Text('Excluir minha conta', style: TextStyle(color: Color(0xFFC62828))),
-              ),
-            ),
           ],
         ),
       ),

@@ -27,6 +27,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/
+    # comando que o painel copia para instalar o login por usuário no Supabase
+    - supabase/migracoes/005_login_por_usuario.sql
 
 # Gera os ícones do site instalável (PWA) a partir de assets/icone.png
 flutter_launcher_icons:

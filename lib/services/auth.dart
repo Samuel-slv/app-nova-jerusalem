@@ -71,6 +71,10 @@ class Auth {
       try {
         final s = await _c.rpc('minha_situacao');
         if (s == 'trocar_senha') return precisaCriarSenha;
+        if (s == 'desligado') {
+          await sair();
+          return 'O seu acesso está desligado no momento. Fale com o administrador pelo WhatsApp.';
+        }
         if (s == 'senha_vencida') {
           await sair();
           return 'A senha inicial venceu. Peça uma nova ao administrador pelo WhatsApp.';
@@ -106,24 +110,6 @@ class Auth {
     }
     await verificar();
     return isAdmin.value ? null : 'Senha criada. Volte e entre com ela.';
-  }
-
-  static Future<String?> excluirMinhaConta() async {
-    try {
-      await _c.rpc('excluir_minha_conta');
-    } catch (e) {
-      final m = '$e';
-      if (m.contains('último administrador principal')) {
-        return 'Você é o único administrador principal. '
-            'A sua conta não pode ser excluída.';
-      }
-      if (m.contains('último administrador')) {
-        return 'Você é o único administrador ativo. Dê acesso a outra pessoa antes de excluir a sua conta.';
-      }
-      return 'Não foi possível excluir a conta. ($e)';
-    }
-    await sair();
-    return null;
   }
 
   /// "Esqueci minha senha": o Supabase manda um e-mail com o link para criar uma senha nova.

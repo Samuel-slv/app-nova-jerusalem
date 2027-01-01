@@ -97,7 +97,7 @@ class _LegalScreenState extends State<LegalScreen> {
         ]),
         const _Sec('Por quanto tempo guardamos', [
           '• Pedidos de oração: ficam guardados enquanto estiverem em aberto, até a liderança encerrá-los (como oração atendida ou não atendida). Depois de encerrados, são apagados após 12 meses. A limpeza é executada sempre que a liderança acessa a tela de pedidos. Você pode pedir a exclusão antes a qualquer momento.',
-          '• Contas da liderança: enquanto a pessoa tiver acesso. A conta pode ser excluída pela própria pessoa no app.',
+          '• Contas da liderança: enquanto a pessoa tiver acesso. A pessoa pode pedir a exclusão da conta ao administrador principal.',
         ]),
         _Sec('Seus direitos', [
           'Pela LGPD (art. 18), você pode pedir a confirmação de que tratamos seus dados, o acesso a eles, a correção, a exclusão, a revogação do consentimento e informações sobre o compartilhamento. Também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).',
@@ -143,7 +143,7 @@ class _LegalScreenState extends State<LegalScreen> {
   List<_Sec> _exclusao() => [
         _Sec('Como pedir a exclusão dos seus dados', [
           '• Pedido de oração: peça a exclusão pelo $_contato, informando seu nome e telefone. A liderança apaga o pedido na Área da Liderança (menu ⋮ > Apagar). Sem pedido de exclusão, ele é apagado 12 meses depois de ser encerrado pela liderança.',
-          '• Conta da liderança: no app, toque no cadeado > Área da Liderança > "Excluir minha conta". Você sai da lista de acesso e o login é apagado. Se você não conseguir entrar, peça a exclusão pelo $_contato.',
+          '• Conta da liderança: peça a exclusão ao administrador principal ou pelo $_contato. Você sai da lista de acesso e o login é apagado.',
           'Os dados são apagados do banco de dados principal. Cópias técnicas de segurança mantidas pelos provedores são descartadas conforme a rotina de cada um.',
         ]),
       ];

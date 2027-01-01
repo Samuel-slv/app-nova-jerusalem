@@ -15,6 +15,8 @@ begin;
 alter table public.admins add column if not exists usuario      text;
 alter table public.admins add column if not exists trocar_senha boolean not null default false;
 alter table public.admins add column if not exists senha_expira timestamptz;
+-- Desligado por um tempo: não entra até esta data ('infinity' = até o principal religar)
+alter table public.admins add column if not exists desligado_ate timestamptz;
 create unique index if not exists admins_usuario_idx on public.admins (usuario) where usuario is not null;
 
 -- "Carol  Cruz" -> "carol.cruz" (igual a Auth.normalizarUsuario no app)
@@ -40,7 +42,7 @@ returns boolean language sql stable security definer set search_path = public as
   select exists (
     select 1 from public.admins
     where lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
-      and ativado and not trocar_senha
+      and ativado and not trocar_senha and coalesce(desligado_ate, '-infinity') <= now()
       and (usuario is null or public.sessao_valida(email))
   );
 $$;
@@ -50,7 +52,7 @@ returns boolean language sql stable security definer set search_path = public as
   select exists (
     select 1 from public.admins
     where lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
-      and ativado and principal and not trocar_senha
+      and ativado and principal and not trocar_senha and coalesce(desligado_ate, '-infinity') <= now()
       and (usuario is null or public.sessao_valida(email))
   );
 $$;
@@ -193,6 +195,27 @@ begin
 end;
 $$;
 
+-- Desliga por alguns dias, sem excluir (p_dias nulo = até religar; 0 = religa agora). No fim do prazo,
+-- a pessoa volta a entrar sozinha, com a mesma senha.
+create or replace function public.desligar_administrador(p_login text, p_dias int, p_minha_senha text default null)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare r public.admins%rowtype;
+begin
+  perform public.exigir_principal(p_minha_senha);
+  if p_dias < 0 or p_dias > 3650 then raise exception 'prazo inválido'; end if;
+  update public.admins
+     set desligado_ate = case when p_dias is null then 'infinity'::timestamptz
+                              when p_dias = 0 then null
+                              else now() + make_interval(days => p_dias) end
+   where (not principal or (usuario is not null and public.eh_dono()))
+     and (usuario = p_login or email = p_login) returning * into r;
+  if not found then raise exception 'usuário não encontrado'; end if;
+  if r.desligado_ate is not null then
+    delete from auth.sessions where user_id in (select id from auth.users where lower(email) = lower(r.email));
+  end if;
+end;
+$$;
+
 -- Ninguém mexe na lista por fora destas funções: a leitura continua só do principal,
 -- e os convites por e-mail e a troca de principal pelo site ficam desligados.
 drop policy if exists "principal gerencia lista" on public.admins;
@@ -206,16 +229,21 @@ begin
   if to_regprocedure('public.ativar_acesso(text)') is not null then
     revoke all on function public.ativar_acesso(text) from public, anon, authenticated;
   end if;
+  -- quem exclui contas é o principal, na tela de administradores
+  if to_regprocedure('public.excluir_minha_conta()') is not null then
+    revoke all on function public.excluir_minha_conta() from public, anon, authenticated;
+  end if;
   if to_regprocedure('public.definir_principal(text, boolean)') is not null then
     revoke all on function public.definir_principal(text, boolean) from public, anon, authenticated;
   end if;
 end $$;
 
--- Situação de quem acabou de entrar: ok | trocar_senha | senha_vencida | sem_acesso
+-- Situação de quem acabou de entrar: ok | desligado | trocar_senha | senha_vencida | sem_acesso
 create or replace function public.minha_situacao()
 returns text language sql stable security definer set search_path = public as $$
   select coalesce((
     select case when not ativado then 'sem_acesso'
+                when desligado_ate > now() then 'desligado'
                 when not trocar_senha then 'ok'
                 when senha_expira > now() then 'trocar_senha'
                 else 'senha_vencida' end
@@ -233,6 +261,7 @@ declare
 begin
   select * into r from public.admins where email = v_email and ativado for update;
   if not found or not r.trocar_senha or not public.sessao_valida(v_email) then return 'sem_acesso'; end if;
+  if r.desligado_ate > now() then return 'sem_acesso'; end if;
   if r.senha_expira is null or r.senha_expira < now() then return 'senha_vencida'; end if;
   -- não aceita senha fácil nem a mesma senha que já estava valendo
   if public.senha_fraca(p_senha, r.usuario) or exists (
@@ -253,7 +282,8 @@ $$;
 drop function if exists public.equipe_lista();
 create function public.equipe_lista()
 returns table (email text, nome text, ativado boolean, tem_conta boolean, convite_expira timestamptz,
-               principal boolean, usuario text, trocar_senha boolean, senha_expira timestamptz)
+               principal boolean, usuario text, trocar_senha boolean, senha_expira timestamptz,
+               desligado_ate timestamptz)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.is_principal() then
@@ -262,7 +292,8 @@ begin
   return query
     select a.email, a.nome, a.ativado,
            exists (select 1 from auth.users u where lower(u.email) = lower(a.email)),
-           a.convite_expira, a.principal, a.usuario, a.trocar_senha, a.senha_expira
+           a.convite_expira, a.principal, a.usuario, a.trocar_senha, a.senha_expira,
+           a.desligado_ate
     from public.admins a
     order by a.principal desc, a.criado_em;
 end;
@@ -275,6 +306,7 @@ begin
   foreach f in array array['criar_usuario(text, text, boolean, text)',
                            'trocar_senha_usuario(text, text, boolean, text)',
                            'remover_administrador(text, text)', 'mudar_nivel(text, boolean, text)',
+                           'desligar_administrador(text, int, text)',
                            'conferir_principal(text)',
                            'minha_situacao()', 'criar_minha_senha(text)', 'equipe_lista()'] loop
     execute format('revoke all on function public.%s from public, anon', f);

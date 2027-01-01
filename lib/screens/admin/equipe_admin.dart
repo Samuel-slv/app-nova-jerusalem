@@ -28,6 +28,55 @@ Future<void> abrirNovosAdministradores(BuildContext context) async {
   Navigator.push(context, MaterialPageRoute(builder: (_) => EquipeAdmin(minhaSenha: senha)));
 }
 
+/// O banco ainda não tem as funções desta tela?
+bool _faltaInstalar(Object e) => '$e'.contains('PGRST202');
+
+/// Passo único no Supabase: copia o comando certo e abre a página onde colar.
+Future<void> _mostrarInstalacao(BuildContext context) async {
+  final sql = await rootBundle.loadString('supabase/migracoes/005_login_por_usuario.sql');
+  final projeto = Uri.parse(Config.supabaseUrl).host.split('.').first;
+  if (!context.mounted) return;
+  await showDialog(
+    context: context,
+    builder: (ctx) {
+      var copiado = false;
+      return StatefulBuilder(
+        builder: (ctx, atualizar) => AlertDialog(
+          title: const Text('Falta um passo no Supabase'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('É uma vez só. Faça no computador, se puder.'),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: sql));
+                  atualizar(() => copiado = true);
+                },
+                icon: Icon(copiado ? Icons.check : Icons.copy),
+                label: Text(copiado ? '1. Comando copiado' : '1. Copiar o comando'),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: copiado
+                    ? () => abrirLink(ctx, 'https://supabase.com/dashboard/project/$projeto/sql/new')
+                    : null,
+                icon: const Icon(Icons.open_in_new),
+                label: const Text('2. Abrir o Supabase'),
+              ),
+              const SizedBox(height: 14),
+              const Text('3. Cole na área em branco (Ctrl+V).\n'
+                  '4. Clique em Run. Se abrir um aviso, confirme.\n'
+                  '5. Espere aparecer "Pronto! Login por usuário instalado."\n'
+                  '6. Volte aqui e tente de novo.'),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar'))],
+        ),
+      );
+    },
+  );
+}
+
 String _textoErro(Object e) {
   final m = '$e';
   if (m.contains('administrador incorreta')) return 'Senha incorreta.';
@@ -40,7 +89,7 @@ String _textoErro(Object e) {
   if (m.contains('só o dono')) return 'Só o dono do site pode fazer isso.';
   if (m.contains('criar a senha dela')) return 'A pessoa precisa entrar e criar a senha dela antes.';
   if (m.contains('só o administrador principal')) return 'Só o administrador principal pode fazer isso.';
-  if (m.contains('PGRST202')) return 'Falta instalar o login por usuário no banco (005_login_por_usuario.sql).';
+  if (m.contains('PGRST202')) return 'Falta um passo no Supabase para liberar esta opção.';
   return 'Não foi possível concluir. Verifique a internet e tente de novo.';
 }
 
@@ -76,6 +125,7 @@ class _PedirSenhaState extends State<_PedirSenha> {
         _carregando = false;
         _erro = _textoErro(e);
       });
+      if (_faltaInstalar(e)) await _mostrarInstalacao(context);
     }
   }
 
@@ -281,9 +331,62 @@ class _EquipeAdminState extends State<EquipeAdmin> {
       await Db.removerAdministrador((p['usuario'] ?? p['email']) as String, widget.minhaSenha);
       _recarregar();
     } catch (e) {
-      if (mounted) mostrarMsg(context, _textoErro(e));
+      await _falha(e);
     }
   }
+
+  Future<void> _falha(Object e) async {
+    if (!mounted) return;
+    _faltaInstalar(e) ? await _mostrarInstalacao(context) : mostrarMsg(context, _textoErro(e));
+  }
+
+  /// Desliga por um tempo (sem excluir) ou religa antes do prazo
+  Future<void> _desligar(Map<String, dynamic> p) async {
+    final nome = p['nome'] ?? p['usuario'] ?? p['email'];
+    int? dias = 0;
+    if (_desligado(p)) {
+      if (!await confirmar(context, 'Religar $nome agora? A senha continua a mesma.', sim: 'Religar')) return;
+    } else {
+      const ate = -1; // até religar
+      final r = await showDialog<int>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text('Desligar $nome por quanto tempo?'),
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text('A pessoa não entra no painel nesse período. Nada é excluído.'),
+            ),
+            for (final (d, t) in const [
+              (7, '7 dias'),
+              (15, '15 dias'),
+              (30, '30 dias'),
+              (90, '90 dias'),
+              (ate, 'Até eu religar'),
+            ])
+              SimpleDialogOption(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                onPressed: () => Navigator.pop(ctx, d),
+                child: Text(t, style: const TextStyle(fontSize: 16)),
+              ),
+          ],
+        ),
+      );
+      if (r == null) return;
+      dias = r == ate ? null : r;
+    }
+    try {
+      await Db.desligarAdministrador((p['usuario'] ?? p['email']) as String, dias, widget.minhaSenha);
+      _recarregar();
+    } catch (e) {
+      await _falha(e);
+    }
+  }
+
+  DateTime? _fimDesligado(Map<String, dynamic> p) => DateTime.tryParse('${p['desligado_ate']}')?.toLocal();
+
+  bool _desligado(Map<String, dynamic> p) =>
+      p['desligado_ate'] == 'infinity' || (_fimDesligado(p)?.isAfter(DateTime.now()) ?? false);
 
   Future<void> _nivel(Map<String, dynamic> p) async {
     final tirar = p['principal'] == true;
@@ -301,7 +404,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
       await Db.mudarNivel(p['usuario'] as String, !tirar, widget.minhaSenha);
       _recarregar();
     } catch (e) {
-      if (mounted) mostrarMsg(context, _textoErro(e));
+      await _falha(e);
     }
   }
 
@@ -310,29 +413,41 @@ class _EquipeAdminState extends State<EquipeAdmin> {
     final usuario = p['usuario'];
     final principal = p['principal'] == true;
     if (principal && (usuario == null || !Auth.ehDono)) return null;
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      if (usuario != null && Auth.ehDono && (principal || p['trocar_senha'] != true))
-        IconButton(
-          tooltip: principal ? 'Tirar o nível principal' : 'Dar o nível principal',
-          icon: Icon(principal ? Icons.star : Icons.star_border, color: const Color(0xFF8A6A00)),
-          onPressed: () => _nivel(p),
-        ),
-      if (usuario != null)
-        IconButton(tooltip: 'Trocar a senha', icon: const Icon(Icons.key), onPressed: () => _formulario(p)),
-      IconButton(
-        tooltip: 'Excluir administrador',
-        icon: const Icon(Icons.delete_outline, color: Color(0xFFC62828)),
-        onPressed: () => _remover(p),
-      ),
-    ]);
+    Widget botao(IconData icone, String texto, VoidCallback onTap, [Color cor = Cores.azul]) => TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: cor,
+            minimumSize: const Size(48, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+          ),
+          onPressed: onTap,
+          icon: Icon(icone, size: 20),
+          label: Text(texto),
+        );
+    final desligado = _desligado(p);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+      child: Wrap(children: [
+        if (usuario != null) botao(Icons.key, 'Trocar senha', () => _formulario(p)),
+        botao(desligado ? Icons.power : Icons.power_settings_new, desligado ? 'Religar' : 'Desligar',
+            () => _desligar(p), desligado ? const Color(0xFF15803D) : const Color(0xFF8A5A00)),
+        if (usuario != null && Auth.ehDono && (principal || p['trocar_senha'] != true))
+          botao(principal ? Icons.star : Icons.star_border, principal ? 'Tirar nível principal' : 'Dar nível principal',
+              () => _nivel(p), const Color(0xFF8A6A00)),
+        botao(Icons.delete_outline, 'Excluir', () => _remover(p), const Color(0xFFC62828)),
+      ]),
+    );
   }
 
   String _status(Map<String, dynamic> p) {
+    if (_desligado(p)) {
+      final fim = _fimDesligado(p);
+      return fim == null ? 'Desligado até você religar' : 'Desligado até ${DateFormat("dd/MM/y 'às' HH:mm").format(fim)}';
+    }
     if (p['principal'] == true && p['trocar_senha'] != true) return 'Administrador principal';
     if (p['ativado'] != true) return 'Convite antigo, sem acesso';
     if (p['trocar_senha'] != true) return 'Acesso ativo';
     final exp = DateTime.tryParse('${p['senha_expira']}')?.toLocal();
-    if (exp == null || exp.isBefore(DateTime.now())) return 'Senha vencida: toque na chave para criar outra';
+    if (exp == null || exp.isBefore(DateTime.now())) return 'Senha vencida: toque em Trocar senha';
     return 'Ainda não criou a senha (até ${DateFormat("dd/MM 'às' HH:mm").format(exp)})';
   }
 
@@ -358,7 +473,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
                   padding: EdgeInsets.all(16),
                   child: Text(
                     'Estas pessoas entram na Área da Liderança e veem pedidos de oração privados e telefones. '
-                    'Alguém esqueceu a senha? Toque na chave.',
+                    'Alguém esqueceu a senha? Toque em Trocar senha.',
                     style: TextStyle(color: Colors.black54),
                   ),
                 ),
@@ -367,18 +482,26 @@ class _EquipeAdminState extends State<EquipeAdmin> {
                     margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     color: Colors.white,
                     surfaceTintColor: Colors.white,
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: p['principal'] == true
-                            ? Cores.dourado
-                            : (p['ativado'] == true && p['trocar_senha'] != true ? Cores.azul : Colors.grey),
-                        child: Icon(p['principal'] == true ? Icons.star : Icons.person, color: Colors.white),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: _desligado(p)
+                              ? Colors.grey
+                              : p['principal'] == true
+                                  ? Cores.dourado
+                                  : (p['ativado'] == true && p['trocar_senha'] != true ? Cores.azul : Colors.grey),
+                          child: Icon(
+                              _desligado(p)
+                                  ? Icons.power_settings_new
+                                  : (p['principal'] == true ? Icons.star : Icons.person),
+                              color: Colors.white),
+                        ),
+                        title: Text((p['nome'] ?? p['usuario'] ?? p['email']) as String),
+                        subtitle: Text('${p['usuario'] ?? p['email']}\n${_status(p)}'),
+                        isThreeLine: true,
                       ),
-                      title: Text((p['nome'] ?? p['usuario'] ?? p['email']) as String),
-                      subtitle: Text('${p['usuario'] ?? p['email']}\n${_status(p)}'),
-                      isThreeLine: true,
-                      trailing: _acoes(p),
-                    ),
+                      if (_acoes(p) case final Widget acoes) acoes,
+                    ]),
                   ),
               ],
             ),

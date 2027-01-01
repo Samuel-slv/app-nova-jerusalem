@@ -194,7 +194,9 @@ class Db {
         params: {'p_usuario': usuario, 'p_principal': principal, 'p_minha_senha': minhaSenha});
   }
 
-  static Future<void> excluirMinhaConta() async {
-    await c.rpc('excluir_minha_conta');
+  /// Desliga por [dias] (null = até religar; 0 = religa agora), sem excluir.
+  static Future<void> desligarAdministrador(String login, int? dias, String minhaSenha) async {
+    await c.rpc('desligar_administrador',
+        params: {'p_login': login, 'p_dias': dias, 'p_minha_senha': minhaSenha});
   }
 }
