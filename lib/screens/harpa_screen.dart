@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../theme.dart';
 import '../widgets/comum.dart';
 
-/// Um hino. [estrofes] vazio = a letra ainda tem direitos autorais: abre no harpacrista.org.
+/// Um hino. [estrofes] vazio = a letra não está liberada para publicar: a página leva ao harpacrista.org.
 class Hino {
   final int numero;
   final String titulo;
@@ -64,9 +64,7 @@ class _HarpaScreenState extends State<HarpaScreen> {
 
   void _abrir(Hino h) {
     FocusScope.of(context).unfocus();
-    h.estrofes.isEmpty
-        ? abrirLink(context, h.link)
-        : Navigator.push(context, MaterialPageRoute(builder: (_) => _HinoScreen(h)));
+    Navigator.push(context, MaterialPageRoute(builder: (_) => _HinoScreen(_hinos!, h.numero - 1)));
   }
 
   @override
@@ -130,8 +128,8 @@ class _HarpaScreenState extends State<HarpaScreen> {
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Color(0xFF8A6A00))),
             ),
             title: Text(h.titulo),
-            subtitle: h.estrofes.isEmpty ? const Text('Abre no harpacrista.org') : null,
-            trailing: Icon(h.estrofes.isEmpty ? Icons.open_in_new : Icons.chevron_right, size: 20),
+            subtitle: h.estrofes.isEmpty ? null : const Text('Letra completa aqui'),
+            trailing: const Icon(Icons.chevron_right, size: 20),
             onTap: () => _abrir(h),
           );
         },
@@ -139,18 +137,22 @@ class _HarpaScreenState extends State<HarpaScreen> {
 }
 
 class _HinoScreen extends StatefulWidget {
-  final Hino hino;
-  const _HinoScreen(this.hino);
+  final List<Hino> hinos;
+  final int inicio;
+  const _HinoScreen(this.hinos, this.inicio);
   @override
   State<_HinoScreen> createState() => _HinoScreenState();
 }
 
 class _HinoScreenState extends State<_HinoScreen> {
   static double _tamanho = 19;
+  late int _i = widget.inicio;
+
+  void _ir(int i) => setState(() => _i = i);
 
   @override
   Widget build(BuildContext context) {
-    final h = widget.hino;
+    final h = widget.hinos[_i];
     var estrofe = 0;
     return Scaffold(
       appBar: AppBar(
@@ -166,9 +168,26 @@ class _HinoScreenState extends State<_HinoScreen> {
               onPressed: () => setState(() => _tamanho = (_tamanho + 2).clamp(13.0, 35.0))),
         ],
       ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            TextButton.icon(
+                onPressed: _i == 0 ? null : () => _ir(_i - 1),
+                icon: const Icon(Icons.chevron_left),
+                label: const Text('Anterior')),
+            TextButton.icon(
+                iconAlignment: IconAlignment.end,
+                onPressed: _i == widget.hinos.length - 1 ? null : () => _ir(_i + 1),
+                icon: const Icon(Icons.chevron_right),
+                label: const Text('Próximo')),
+          ]),
+        ),
+      ),
       body: Centralizado(
         max: 720,
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 32), children: [
+        // a chave faz cada hino começar do topo
+        child: ListView(key: ValueKey(_i), padding: const EdgeInsets.fromLTRB(20, 20, 20, 32), children: [
           Text(h.titulo,
               style: TextStyle(fontSize: _tamanho * 1.35, fontWeight: FontWeight.w700, color: Cores.azul)),
           const SizedBox(height: 18),
@@ -194,6 +213,16 @@ class _HinoScreenState extends State<_HinoScreen> {
                   Expanded(child: Text(e, style: TextStyle(fontSize: _tamanho, height: 1.5))),
                 ]),
               ),
+          if (h.estrofes.isEmpty) ...[
+            const Text(
+                'A letra deste hino pode ter direitos autorais. Por isso ela ainda não está aqui, mas você pode ler no site da Harpa Cristã.',
+                style: TextStyle(fontSize: 16, height: 1.5)),
+            const SizedBox(height: 18),
+            FilledButton.icon(
+                onPressed: () => abrirLink(context, h.link),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: const Text('Ler a letra')),
+          ],
           if (h.autor != null)
             Text('Autor ou tradutor: ${h.autor} · domínio público',
                 style: const TextStyle(color: Colors.black54, fontSize: 13)),

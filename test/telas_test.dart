@@ -42,12 +42,12 @@ void main() {
         Hino.fromJson(j as Map<String, dynamic>)
     ];
     expect([for (final x in h) x.numero], [for (var i = 1; i <= totalHinos; i++) i]);
-    const livres = {'Henry Maxwell Wright', 'Frida Vingren', 'Gunnar Vingren', 'João Gomes da Rocha', 'Kalley'};
+    const livres = {'Henry Maxwell Wright', 'Frida Vingren', 'Gunnar Vingren', 'João Gomes da Rocha', 'Kalley', 'Justus Henry Nelson'};
     for (final x in h) {
       expect(x.titulo, isNotEmpty);
       if (x.estrofes.isNotEmpty) expect(livres, contains(x.autor), reason: '${x.numero}');
     }
-    expect(h.where((x) => x.estrofes.isNotEmpty).length, 62);
+    expect(h.where((x) => x.estrofes.isNotEmpty).length, 69);
   });
 
   test('separa a agenda da congregação e a do campo pelo local', () {
