@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../../services/auth.dart';
@@ -33,9 +34,31 @@ class _AdminScreenState extends State<AdminScreen> {
     Auth.atualizarPermissoes();
   }
 
+  bool _saindo = false;
+
+  /// Sai do painel, encerra o login e volta para a tela inicial do site
+  Future<void> _sair({required bool perguntar}) async {
+    if (_saindo) return;
+    _saindo = true;
+    if (perguntar && !await confirmar(context, 'Deseja sair do painel da liderança?', sim: 'Sair')) {
+      _saindo = false;
+      return;
+    }
+    await Auth.sair();
+    if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  /// Voltar também sai: no celular pergunta antes (é fácil tocar sem querer); no computador sai direto.
+  static bool get _celular =>
+      defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+
   @override
-  Widget build(BuildContext context) =>
-      ValueListenableBuilder(valueListenable: Auth.permissoes, builder: (context, _, __) => _painel(context));
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (voltou, _) => voltou ? null : _sair(perguntar: _celular),
+        child: ValueListenableBuilder(
+            valueListenable: Auth.permissoes, builder: (context, _, __) => _painel(context)),
+      );
 
   Widget _painel(BuildContext context) {
     final agenda = Auth.pode('agenda'), horarios = Auth.pode('horarios');
@@ -65,11 +88,7 @@ class _AdminScreenState extends State<AdminScreen> {
         actions: [
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(48, 48)),
-            onPressed: () async {
-              if (!await confirmar(context, 'Sair da Área da Liderança?', sim: 'Sair')) return;
-              await Auth.sair();
-              if (context.mounted) Navigator.pop(context);
-            },
+            onPressed: () => _sair(perguntar: true),
             icon: const Icon(Icons.logout, size: 20),
             label: const Text('Sair'),
           ),

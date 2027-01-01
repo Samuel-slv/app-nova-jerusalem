@@ -24,7 +24,13 @@ Future<void> main() async {
   }
   await initializeDateFormatting('pt_BR');
   if (Config.configurado) {
-    await Supabase.initialize(url: Config.supabaseUrl, anonKey: Config.supabaseAnonKey);
+    await Supabase.initialize(
+      url: Config.supabaseUrl,
+      anonKey: Config.supabaseAnonKey,
+      // O login fica só na memória da aba: fechou o navegador ou desligou o aparelho, saiu do painel.
+      authOptions: const FlutterAuthClientOptions(localStorage: EmptyLocalStorage()),
+    );
+    await Auth.esquecerLoginAntigo();
     await Auth.verificar();
   }
   runApp(const App());

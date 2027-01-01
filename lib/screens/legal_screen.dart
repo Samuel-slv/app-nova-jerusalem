@@ -94,7 +94,7 @@ class _LegalScreenState extends State<LegalScreen> {
           'Links de WhatsApp, Google Agenda e Google Maps só abrem esses serviços quando você toca neles. A partir daí valem as políticas de cada um.',
         ]),
         const _Sec('Cookies e armazenamento no aparelho', [
-          'O app e o site não usam cookies de publicidade nem de rastreamento. O único armazenamento local serve para manter conectada a pessoa da liderança que fez login. Ele é estritamente necessário e é apagado ao tocar em "Sair".',
+          'O app e o site não usam cookies de publicidade nem de rastreamento. O login da liderança não fica guardado no aparelho: termina ao sair do painel, recarregar a página ou fechar o navegador.',
         ]),
         const _Sec('Por quanto tempo guardamos', [
           '• Pedidos de oração: ficam guardados enquanto estiverem em aberto, até a liderança encerrá-los (como oração atendida ou não atendida). Depois de encerrados, são apagados após 12 meses. A limpeza é executada sempre que a liderança acessa a tela de pedidos. Você pode pedir a exclusão antes a qualquer momento.',

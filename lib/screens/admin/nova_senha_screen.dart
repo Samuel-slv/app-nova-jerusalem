@@ -65,7 +65,9 @@ class _NovaSenhaScreenState extends State<NovaSenhaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      onPopInvokedWithResult: (voltou, _) => voltou ? Auth.sair() : null, // desistiu: não fica conectado
+      child: Scaffold(
       appBar: AppBar(title: const Text('Criar nova senha')),
       body: Centralizado(
         max: 440,
@@ -127,6 +129,7 @@ class _NovaSenhaScreenState extends State<NovaSenhaScreen> {
             ),
           ]),
         ),
+      ),
       ),
     );
   }

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config.dart';
+
 /// Controle de acesso da liderança.
 /// Só entra quem está na tabela "admins" (lista de acesso): o administrador principal com o e-mail,
 /// os outros com o nome de usuário.
@@ -23,6 +25,16 @@ class Auth {
       permissoes.value = Set<String>.from(r as List);
     } on PostgrestException catch (e) {
       if (e.code == 'PGRST202') permissoes.value = null;
+    } catch (_) {}
+  }
+
+  /// Apaga o login que as versões antigas do site deixavam guardado no aparelho
+  static Future<void> esquecerLoginAntigo() async {
+    try {
+      final g = SharedPreferencesLocalStorage(
+          persistSessionKey: 'sb-${Uri.parse(Config.supabaseUrl).host.split('.').first}-auth-token');
+      await g.initialize();
+      await g.removePersistedSession();
     } catch (_) {}
   }
 
@@ -188,5 +200,6 @@ class Auth {
     } catch (_) {}
     isAdmin.value = false;
     isPrincipal.value = false;
+    permissoes.value = const {};
   }
 }
