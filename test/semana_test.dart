@@ -58,4 +58,36 @@ void main() {
     expect(r.first.evento.data.day, 5);
     expect(r.first.ate!.day, 9);
   });
+
+  final fixos = [
+    for (final h in const [(0, 'Domingo'), (2, 'Ensino'), (3, 'Senhoras'), (5, 'Ensino'), (6, 'Jovens')])
+      <String, dynamic>{'dia_semana': h.$1, 'titulo': h.$2, 'hora': '19:30'}
+  ];
+  test('horário dos cultos: o evento geral entra no lugar do culto de jovens', () {
+    final r = horarioDaSemana(todos, fixos, cats, DateTime(2027, 11, 10));
+    final sab = r.last;
+    expect(sab.data, DateTime(2027, 11, 13));
+    expect([for (final e in sab.eventos) e.titulo], ['Congresso Unificado']);
+    expect(sab.fixos, isEmpty);
+    expect([for (final e in r.first.eventos) e.titulo], ['Santa Ceia', 'Domingo']);
+  });
+  test('horário dos cultos: sem agenda na semana, mostra o horário fixo', () {
+    final r = horarioDaSemana(const [], fixos, cats, DateTime(2027, 11, 10));
+    expect([for (final d in r) d.fixos.single['titulo']], ['Domingo', 'Ensino', 'Senhoras', 'Ensino', 'Jovens']);
+  });
+
+  test('evento geral novo tira o culto local do mesmo período', () {
+    List<String> f(List<Evento> l) => [for (final e in semLocaisSubstituidos(l)) e.titulo];
+    // sábado 20/11: culto geral na Sede
+    expect(f([ev('Jovens', 20, local: true), ev('Culto Geral', 20, h: '19:00')]), ['Culto Geral']);
+    // feriado sem horário não tira; evento de manhã na quarta não tira o culto da noite
+    expect(f([ev('Jovens', 20, local: true), ev('Feriado', 20, h: null)]).length, 2);
+    expect(f([ev('Senhoras', 17, local: true), ev('Café', 17, h: '08:00')]).length, 2);
+    // domingo: Santa Ceia de manhã tira só a EBD
+    expect(f([ev('EBD', 21, h: '08:30', local: true), ev('Domingo', 21, h: '19:00', local: true),
+        ev('Santa Ceia', 21, h: '08:15')]), ['Domingo', 'Santa Ceia']);
+    // campanha diária não tira nenhum culto
+    final camp = [for (var d = 14; d <= 20; d++) ev('Campanha', d, h: '21:00')];
+    expect(f([...camp, ev('Jovens', 20, local: true)]), contains('Jovens'));
+  });
 }

@@ -1,4 +1,4 @@
--- Desfaz supabase/dados/cultos_nova_jerusalem.sql: apaga as 7 programações da congregação e todos os
+-- Desfaz supabase/dados/cultos_nova_jerusalem.sql: apaga as 6 programações da congregação e todos os
 -- cultos gerados por elas, inclusive os já passados e os ajustados pela liderança. As categorias ficam.
 -- Também serve para a versão antiga do arquivo (descrição só "Congregação Nova Jerusalém").
 begin;

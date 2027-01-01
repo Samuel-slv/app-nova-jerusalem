@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
 import '../models.dart';
+import '../util/semana.dart';
 
 /// Todas as conversas com o banco de dados (Supabase) ficam aqui.
 class Db {
@@ -93,7 +94,7 @@ class Db {
       if (d != 0) return d;
       return (a.horaInicio ?? '').compareTo(b.horaInicio ?? '');
     });
-    return l;
+    return semLocaisSubstituidos(l); // o calendário geral é o principal
   }
 
   // ---------------- pedidos de oração ----------------

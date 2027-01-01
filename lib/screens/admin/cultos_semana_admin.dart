@@ -176,7 +176,7 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
                     const SizedBox(height: 10),
                     const Text(
                       'A semana já vem pronta: cultos da congregação + calendário geral. Toque no lápis para ajustar só '
-                      'aquele dia (ex.: a casa do culto no lar, ou se quarta é de senhoras ou de senhores) ou em '
+                      'aquele dia (ex.: se quarta é de senhoras ou de senhores) ou em '
                       '"Adicionar" para incluir algo. No site, cada dia some à meia-noite (continua salvo na agenda).',
                       style: TextStyle(color: Colors.black54, fontSize: 13),
                     ),

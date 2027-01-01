@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../models.dart';
 import '../services/ao_vivo.dart';
 import '../services/auth.dart';
 import '../services/db.dart';
 import '../theme.dart';
+import '../util/semana.dart';
+import '../util/tempo.dart';
 import '../widgets/comum.dart';
+import '../widgets/eventos_destaque.dart';
 
 class HorariosScreen extends StatefulWidget {
   /// true só quando aberta pela Área da Liderança (cadastrar, editar, apagar)
@@ -25,6 +29,8 @@ class _HorariosScreenState extends State<HorariosScreen> {
     Campo('descricao', 'Observação (opcional)', dica: 'Ex.: Escola Bíblica antes do culto'),
   ];
 
+  List<Evento> _eventos = [];
+  List<Categoria> _cats = [];
   AoVivo? _aoVivo;
   bool get _podeGerenciar => widget.gerenciar && Auth.isAdmin.value;
 
@@ -32,7 +38,7 @@ class _HorariosScreenState extends State<HorariosScreen> {
   void initState() {
     super.initState();
     _futuro = _carregar();
-    _aoVivo = AoVivo(['horarios'], () {
+    _aoVivo = AoVivo(['horarios', 'eventos', 'categorias'], () {
       if (mounted) setState(() => _futuro = _carregar());
     });
   }
@@ -45,6 +51,14 @@ class _HorariosScreenState extends State<HorariosScreen> {
 
   Future<List<Map<String, dynamic>>> _carregar() async {
     final l = await Db.lista('horarios');
+    if (!widget.gerenciar) {
+      try {
+        final evs = await Db.eventos(desde: inicioSemana(hojeIgreja()));
+        final cats = await Db.categorias();
+        _eventos = evs;
+        _cats = cats;
+      } catch (_) {/* sem a agenda: mostra os horários fixos */}
+    }
     l.sort((a, b) {
       final d = (a['dia_semana'] as num).compareTo(b['dia_semana'] as num);
       return d != 0 ? d : (a['hora'] ?? '').toString().compareTo((b['hora'] ?? '').toString());
@@ -92,6 +106,7 @@ class _HorariosScreenState extends State<HorariosScreen> {
           if (snap.connectionState != ConnectionState.done) return const Carregando();
           if (snap.hasError) return ErroView(mensagem: '${snap.error}', onTentar: _recarregar);
           final itens = snap.data!;
+          if (!widget.gerenciar) return _semana(itens);
           if (itens.isEmpty) return const Vazio(texto: 'Nenhum horário cadastrado ainda.', icone: Icons.access_time);
 
           final porDia = <int, List<Map<String, dynamic>>>{};
@@ -135,4 +150,77 @@ class _HorariosScreenState extends State<HorariosScreen> {
       ),
     );
   }
+
+  /// Visão pública: esta semana, seguindo a agenda (o calendário geral substitui o culto local)
+  Widget _semana(List<Map<String, dynamic>> fixos) {
+    final hoje = hojeIgreja();
+    final dias = horarioDaSemana(_eventos, fixos, _cats, hoje);
+    if (dias.isEmpty) return const Vazio(texto: 'Nenhum horário cadastrado ainda.', icone: Icons.access_time);
+    final f = DateFormat("d 'de' MMMM", 'pt_BR');
+    return Centralizado(
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 40),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: Text('Semana de ${f.format(inicioSemana(hoje))} a ${f.format(fimSemana(hoje))}',
+                style: const TextStyle(color: Cores.azul, fontWeight: FontWeight.w700, fontSize: 15)),
+          ),
+          for (final d in dias) ...[
+            Secao('${diasSemana[d.data.weekday % 7]}, ${DateFormat('dd/MM').format(d.data)}'
+                '${d.data == hoje ? ' · hoje' : ''}'),
+            for (final e in d.eventos)
+              _linha(
+                hora: e.horaInicio == null ? '' : horaBonita(e.horaInicio),
+                titulo: e.titulo,
+                detalhe: [
+                  if (e.horaInicio == null) e.horario,
+                  if (e.local != null) e.local!,
+                  if (!e.cultoLocal) 'Calendário geral',
+                ].join(' · '),
+                cor: catPorId(_cats, e.categoriaId)?.color ?? Cores.azul,
+                hoje: d.data == hoje,
+                onTap: () => abrirEvento(context, e, _cats),
+              ),
+            for (final h in d.fixos)
+              _linha(
+                hora: horaBonita(h['hora'] as String?),
+                titulo: (h['titulo'] ?? '') as String,
+                detalhe: (h['descricao'] ?? '') as String,
+                cor: Cores.azul,
+                hoje: d.data == hoje,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _linha({
+    required String hora,
+    required String titulo,
+    required String detalhe,
+    required Color cor,
+    required bool hoje,
+    VoidCallback? onTap,
+  }) =>
+      Card(
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        color: hoje ? const Color(0xFFFFF8E1) : Colors.white,
+        surfaceTintColor: Colors.white,
+        child: ListTile(
+          onTap: onTap,
+          leading: Container(
+            width: 64,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(10)),
+            child: hora.isEmpty
+                ? const Icon(Icons.schedule, color: Colors.white)
+                : Text(hora, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+          ),
+          title: Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: detalhe.isEmpty ? null : Text(detalhe),
+        ),
+      );
 }

@@ -2,7 +2,7 @@
 --  AGENDA 2027 COMPLETA: cole TUDO no Supabase > SQL Editor e clique em Run (uma vez só).
 --  Junta, nesta ordem: calendario_geral_2027.sql, retirada de 3 cultos lançados à mão,
 --  cultos_nova_jerusalem.sql e horario_dos_cultos.sql.
---  Resultado esperado: geral 116, cultos locais ~300 (datas passadas não entram), horários 7, lançados à mão 0.
+--  Resultado esperado: geral 116, cultos locais ~250 (datas passadas não entram), horários 6, lançados à mão 0.
 -- =====================================================================
 -- =====================================================================
 --  CALENDÁRIO GERAL AD3 2027 → agenda do app
@@ -183,20 +183,19 @@ commit;
 --  os cultos já estiverem cadastrados (ou houver outra programação no mesmo dia e horário), ele para,
 --  diz qual é e não grava nada.
 --
---  Cria 7 programações semanais (em "Nova Jerusalém", menos o Culto no Lar), que a liderança ajusta pelo painel
+--  Cria 6 programações semanais (todas em "Nova Jerusalém"), que a liderança ajusta pelo painel
 --  ("só esta" ou "todas as próximas": data, horário, local...). Visitantes só veem.
 --    domingo 19:00  Culto de Domingo
 --    domingo 08:30  Escola Bíblica Dominical (não tem nos domingos de Santa Ceia e de Quaternal de manhã)
 --    terça   19:30  Culto de Ensino
 --    quarta  19:30  Culto de Senhoras e Senhores
---    quinta  19:30  Culto no Lar (a casa muda toda semana: a liderança coloca o local pelo painel)
 --    sexta   19:30  Culto de Ensino
 --    sábado  19:30  Culto de Jovens          (horários confirmados pelo dono em 01/01/2027)
 --  O culto local NÃO entra na agenda quando o calendário geral tem programação no mesmo dia
 --  (datas fixas abaixo, tiradas do PDF do calendário geral):
 --    • sábado: qualquer programação geral no dia (inclusive Encontros de Área);
 --    • domingo de manhã (EBD): só nos domingos de Santa Ceia e de Quaternal (regra do dono);
---    • domingo à noite, terça, quarta, quinta e sexta: programação geral à noite (ou com horário a confirmar).
+--    • domingo à noite, terça, quarta e sexta: programação geral à noite (ou com horário a confirmar).
 --  Não contam: a Campanha de Oração de janeiro (21h, na Sede) e as datas comemorativas.
 --  Essas datas viram "exceções" da programação: a liderança pode recolocar qualquer uma pelo painel.
 --  Desfazer: supabase/dados/cultos_nova_jerusalem_desfazer.sql
@@ -220,8 +219,7 @@ from (values ('Culto de Domingo',             '#0369A1', 1),
              ('Escola Bíblica Dominical',     '#4A2008', 2),
              ('Culto de Senhoras e Senhores', '#701A75', 3),
              ('Culto de Ensino',              '#4D5700', 4),
-             ('Culto de Jovens',              '#0F766E', 5),
-             ('Culto no Lar',                 '#004026', 6)) v(nome, cor, n)
+             ('Culto de Jovens',              '#0F766E', 5)) v(nome, cor, n)
 where not exists (select 1 from public.categorias c where lower(c.nome) = lower(v.nome));
 
 create temp table nj_regras (titulo text, dia int, hora text, periodo text, descricao text) on commit drop;
@@ -229,7 +227,6 @@ insert into nj_regras values
   ('Culto de Domingo',             0, '19:00', 'noite', 'Programação semanal · Congregação Nova Jerusalém'),
   ('Escola Bíblica Dominical',     0, '08:30', 'manha', 'Programação semanal · Congregação Nova Jerusalém'),
   ('Culto de Ensino',              2, '19:30', 'noite', 'Programação semanal · Congregação Nova Jerusalém'),
-  ('Culto no Lar',                 4, '19:30', 'noite', 'Programação semanal · Congregação Nova Jerusalém'),
   ('Culto de Senhoras e Senhores', 3, '19:30', 'noite', 'Programação semanal · Congregação Nova Jerusalém'),
   ('Culto de Ensino',              5, '19:30', 'noite', 'Programação semanal · Congregação Nova Jerusalém'),
   ('Culto de Jovens',              6, '19:30', 'dia',   'Programação semanal · Congregação Nova Jerusalém');
@@ -253,7 +250,7 @@ insert into public.programacoes_recorrentes
   (titulo, categoria_id, eh_culto, hora_inicio, local, descricao, frequencia, dia_semana, data_inicio, ativo)
 select r.titulo,
        (select c.id from public.categorias c where lower(c.nome) = lower(r.titulo) order by c.id limit 1),
-       true, r.hora, case when r.titulo = 'Culto no Lar' then 'Casa a confirmar' else 'Nova Jerusalém' end, r.descricao, 'semanal', r.dia, date '2027-01-01', false
+       true, r.hora, 'Nova Jerusalém', r.descricao, 'semanal', r.dia, date '2027-01-01', false
 from nj_regras r;
 
 -- 2) exceções: dias de 2027 em que o calendário geral tem programação no mesmo período (conferido
@@ -281,14 +278,13 @@ select public._gerar_recorrencias(365, p.id)
 
 commit;
 
--- conferência: cultos da congregação por mês em 2027 (305 no ano, se rodar em 01/01/2027; datas que já
+-- conferência: cultos da congregação por mês em 2027 (253 no ano, se rodar em 01/01/2027; datas que já
 -- passaram não são criadas). "outros" = eventos que já estavam na agenda: confira se algum ficou repetido.
 select to_char(date_trunc('month', e.data), 'MM/YYYY') as mes,
        count(*) filter (where p.id is not null and e.titulo = 'Culto de Domingo')             as domingo_noite,
        count(*) filter (where p.id is not null and e.titulo = 'Escola Bíblica Dominical')     as ebd,
        count(*) filter (where p.id is not null and p.dia_semana = 2) as terca,
        count(*) filter (where p.id is not null and p.dia_semana = 3) as quarta,
-       count(*) filter (where p.id is not null and p.dia_semana = 4) as quinta,
        count(*) filter (where p.id is not null and p.dia_semana = 5) as sexta,
        count(*) filter (where p.id is not null and e.titulo = 'Culto de Jovens')              as sabado,
        count(*) filter (where p.id is null and coalesce(e.descricao, '') not like '%Calendário geral AD3 2027') as outros
@@ -304,7 +300,6 @@ from (values (0, 'Escola Bíblica Dominical',     '08:30', 'Não tem nos domingo
              (0, 'Culto de Domingo',             '19:00', null),
              (2, 'Culto de Ensino',              '19:30', null),
              (3, 'Culto de Senhoras e Senhores', '19:30', null),
-             (4, 'Culto no Lar',                 '19:30', 'Na casa de um irmão: veja o local em Eventos da semana'),
              (5, 'Culto de Ensino',              '19:30', null),
              (6, 'Culto de Jovens',              '19:30', 'Não tem nos sábados com programação do calendário geral')) v(dia, titulo, hora, obs)
 where not exists (select 1 from public.horarios h where h.dia_semana = v.dia and lower(h.titulo) = lower(v.titulo));

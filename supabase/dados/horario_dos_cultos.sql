@@ -5,7 +5,6 @@ from (values (0, 'Escola Bíblica Dominical',     '08:30', 'Não tem nos domingo
              (0, 'Culto de Domingo',             '19:00', null),
              (2, 'Culto de Ensino',              '19:30', null),
              (3, 'Culto de Senhoras e Senhores', '19:30', null),
-             (4, 'Culto no Lar',                 '19:30', 'Na casa de um irmão: veja o local em Eventos da semana'),
              (5, 'Culto de Ensino',              '19:30', null),
              (6, 'Culto de Jovens',              '19:30', 'Não tem nos sábados com programação do calendário geral')) v(dia, titulo, hora, obs)
 where not exists (select 1 from public.horarios h where h.dia_semana = v.dia and lower(h.titulo) = lower(v.titulo));
