@@ -12,6 +12,21 @@ external JSString _pwaInfo();
 @JS('pwaInstalar')
 external JSPromise<JSString> _pwaInstalar();
 
+@JS('pwaRecarregar')
+external void _pwaRecarregar();
+
+@JS('location.reload')
+external void _recarregarSimples();
+
+/// Recarrega a página buscando a versão mais nova do site.
+void pwaRecarregar() {
+  try {
+    _pwaRecarregar();
+  } catch (_) {
+    _recarregarSimples();
+  }
+}
+
 PwaInfo? pwaInfo() {
   try {
     final m = jsonDecode(_pwaInfo().toDart) as Map<String, dynamic>;

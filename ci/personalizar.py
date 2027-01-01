@@ -60,6 +60,22 @@ if "pwaInstalar" not in h:
       return JSON.stringify({ ios: ios, android: android, movel: ios || android || /mobile/i.test(ua),
                               safari: safari, instalado: instalado, podePrompt: !!window.__pwaPrompt });
     };
+    // Recarregar: com internet, apaga a cópia guardada do site para buscar a versão mais nova
+    window.pwaRecarregar = async function () {
+      try {
+        if (navigator.onLine) {
+          if (navigator.serviceWorker) {
+            var regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(function (r) { return r.unregister(); }));
+          }
+          if (window.caches) {
+            var nomes = await caches.keys();
+            await Promise.all(nomes.map(function (n) { return caches.delete(n); }));
+          }
+        }
+      } catch (e) { /* recarrega mesmo assim */ }
+      window.location.reload();
+    };
     window.pwaInstalar = function () {
       var p = window.__pwaPrompt;
       if (!p) return Promise.resolve('indisponivel');

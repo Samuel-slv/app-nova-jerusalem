@@ -32,6 +32,8 @@ class _Item {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  bool _fecharFaixaInstalar = false;
+
   void _abrir(Widget tela) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => tela));
   }
@@ -147,6 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SafeArea(
           child: Column(children: [
             _topo(),
+            if (_mostrarFaixaInstalar) _faixaInstalar(),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -187,6 +190,36 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Celular, no navegador e ainda sem o site instalado
+  bool get _mostrarFaixaInstalar {
+    if (!kIsWeb || _fecharFaixaInstalar) return false;
+    final info = pwaInfo();
+    return info != null && info.movel && !info.instalado;
+  }
+
+  Widget _faixaInstalar() => Material(
+        color: Cores.dourado,
+        child: InkWell(
+          onTap: _instalar,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 2, 4, 2),
+            child: Row(children: [
+              const Icon(Icons.install_mobile, color: Colors.black, size: 22),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text('Instalar no celular',
+                    style: TextStyle(color: Colors.black, fontSize: 15, fontWeight: FontWeight.w700)),
+              ),
+              IconButton(
+                tooltip: 'Fechar aviso de instalação',
+                onPressed: () => setState(() => _fecharFaixaInstalar = true),
+                icon: const Icon(Icons.close, color: Colors.black, size: 20),
+              ),
+            ]),
+          ),
+        ),
+      );
+
   Widget _topo() {
     return Container(
       color: Colors.black.withValues(alpha: 0.85),
@@ -212,6 +245,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
           ]),
         ),
+        if (kIsWeb)
+          const IconButton(
+            tooltip: 'Recarregar a página',
+            onPressed: pwaRecarregar,
+            icon: Icon(Icons.refresh, color: Colors.white, size: 28),
+          ),
         ValueListenableBuilder<bool>(
           valueListenable: Auth.isAdmin,
           builder: (context, admin, _) => IconButton(
