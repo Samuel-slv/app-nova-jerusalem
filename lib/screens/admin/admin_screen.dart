@@ -2,8 +2,8 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/material.dart';
 
 import '../../services/auth.dart';
+import '../../theme.dart';
 import '../../widgets/comum.dart';
-import '../../widgets/verde.dart';
 import '../agenda_screen.dart';
 import '../horarios_screen.dart';
 import '../aniversariantes_screen.dart';
@@ -92,14 +92,14 @@ class _AdminScreenState extends State<AdminScreen> {
           ]);
 
     return Scaffold(
-      backgroundColor: Verde.maisEscuro,
+      backgroundColor: Cores.principalEscuro,
       body: Column(children: [
-        CustomPaint(
-          painter: const ListasVerdes(),
+        ColoredBox(
+          color: Colors.black.withValues(alpha: 0.6),
           child: SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 10, 8, 50),
+              padding: const EdgeInsets.fromLTRB(4, 10, 8, 10),
               child: Row(children: [
                 const BackButton(color: Colors.white),
                 Container(
@@ -107,7 +107,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   height: 46,
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-                  child: Image.asset('assets/logo_ad3.png', color: Verde.escuro, excludeFromSemantics: true),
+                  child: Image.asset('assets/logo_ad3.png', excludeFromSemantics: true),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -138,7 +138,7 @@ class _AdminScreenState extends State<AdminScreen> {
                 gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Verde.escuro, Color(0xFF0C2E10)])),
+                    colors: [Cores.principal, Cores.principalEscuro])),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 6, 20, 32),
               child: Centralizado(

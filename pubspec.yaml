@@ -41,4 +41,4 @@ flutter_launcher_icons:
     generate: true
     image_path: "assets/icone.png"
     background_color: "#FFFFFF"
-    theme_color: "#1F5E1E"
+    theme_color: "#0B2A5B"

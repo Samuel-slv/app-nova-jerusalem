@@ -2,14 +2,13 @@ import 'package:flutter/material.dart';
 
 /// Cores do app. Troque aqui para mudar o app inteiro.
 class Cores {
-  /// Verde da fachada da Nova Jerusalém (para voltar ao azul: 0xFF0B2A5B e 0xFF061A3A)
-  static const principal = Color(0xFF1F5E1E);
-  static const principalEscuro = Color(0xFF0C2E10);
+  static const principal = Color(0xFF0B2A5B);
+  static const principalEscuro = Color(0xFF061A3A);
   static const dourado = Color(0xFFC9A227);
 
-  /// Para letras em cima do verde escuro
+  /// Para letras em cima de fundo escuro
   static const douradoClaro = Color(0xFFF0C95A);
-  static const fundo = Color(0xFFF4F8F3);
+  static const fundo = Color(0xFFF4F6FA);
 }
 
 class AppTheme {

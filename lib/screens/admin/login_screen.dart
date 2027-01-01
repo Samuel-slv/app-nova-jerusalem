@@ -277,7 +277,7 @@ class _Fachada extends CustomPainter {
     final u = (w / 640).clamp(0.0, (h - 190) / 400), chao = h - 56 * u, x0 = (w - 560 * u) / 2;
     double x(double v) => x0 + v * u;
     double y(double v) => chao - v * u;
-    canvas.drawCircle(Offset(x(300), y(190)), 250 * u, Paint()..color = const Color(0x1FFFFFFF));
+    canvas.drawCircle(Offset(x(300), y(190)), 215 * u, Paint()..color = const Color(0x1FFFFFFF));
     // parede branca do templo, com janelas
     caixa(x(0), y(190), 260 * u, 190 * u, const Color(0xFFF4F6F2));
     caixa(x(0), y(214), 260 * u, 24 * u, const Color(0xFF8C9489));

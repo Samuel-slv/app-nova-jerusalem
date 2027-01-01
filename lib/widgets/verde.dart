@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Cores da fachada da Nova Jerusalém
+/// Cores da fachada da Nova Jerusalém (só na tela de login)
 class Verde {
   static const fachada = Color(0xFF2F7D2B);
   static const escuro = Color(0xFF1F5E1E);
@@ -20,7 +20,7 @@ void faixasVerdes(Canvas canvas, Rect r, double alturaFaixa, double lista) {
   canvas.restore();
 }
 
-/// Faixa verde com as listas brancas no pé (cabeçalhos da liderança)
+/// Faixa verde com as listas brancas no pé (tela de login no celular)
 class ListasVerdes extends CustomPainter {
   const ListasVerdes();
   @override

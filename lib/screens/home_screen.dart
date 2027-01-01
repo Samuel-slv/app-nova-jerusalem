@@ -5,7 +5,6 @@ import '../config.dart';
 import '../services/auth.dart';
 import '../services/pwa.dart';
 import '../theme.dart';
-import '../widgets/verde.dart';
 import '../widgets/comum.dart';
 import '../widgets/eventos_destaque.dart';
 import 'admin/admin_screen.dart';
@@ -147,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        Positioned.fill(child: Container(color: Colors.black.withValues(alpha: 0.10))),
+        Positioned.fill(child: Container(color: Colors.black.withValues(alpha: 0.45))),
         SafeArea(
           child: Column(children: [
             _topo(),
@@ -222,10 +221,9 @@ class _HomeScreenState extends State<HomeScreen> {
       );
 
   Widget _topo() {
-    return CustomPaint(
-      painter: const ListasVerdes(),
-      child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 8, 50),
+    return Container(
+      color: Colors.black.withValues(alpha: 0.85),
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
       child: Row(children: [
         Container(
           width: 50,
@@ -240,7 +238,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(Config.nomeCampo,
-                style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                style: TextStyle(color: Cores.dourado, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1)),
             Text(Config.nomeCongregacao,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -259,10 +257,10 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Área da liderança',
             onPressed: _areaLideranca,
             icon: Icon(admin ? Icons.admin_panel_settings : Icons.lock_outline,
-                color: admin ? Cores.douradoClaro : Colors.white, size: 28),
+                color: admin ? Cores.dourado : Colors.white, size: 28),
           ),
         ),
-      ])),
+      ]),
     );
   }
 
