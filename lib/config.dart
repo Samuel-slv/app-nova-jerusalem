@@ -21,6 +21,12 @@ class Config {
   // Fuso horário da igreja em horas em relação ao UTC (Brasília = -3). Usado em lib/util/tempo.dart
   static const fusoHorasUtc = -3;
 
+  /// Redes sociais. A da congregação pode ser trocada no painel (Dados da igreja).
+  static const instagramPadrao = 'https://www.instagram.com/ad3.nova.jerusalem/';
+  static const instagramDosGrupos = [
+    ('Jovens', 'https://www.instagram.com/adoradoresdecristo_ad3/'),
+  ];
+
   /// Usado enquanto o endereço não é preenchido em Dados da igreja
   static const enderecoPadrao = 'Jardim Aureny III (Taquaralto), Palmas - TO, 77062-078';
 

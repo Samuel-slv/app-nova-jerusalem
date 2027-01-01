@@ -25,7 +25,7 @@ class _ConfigAdminState extends State<ConfigAdmin> {
       ['email', 'E-mail', ''],
     ],
     'Redes sociais': [
-      ['instagram', 'Instagram', '@usuario'],
+      ['instagram', 'Instagram da congregação', '@usuario (vazio: @ad3.nova.jerusalem)'],
       ['youtube', 'YouTube', '@canal ou link'],
       ['facebook', 'Facebook', 'nome da página ou link'],
     ],

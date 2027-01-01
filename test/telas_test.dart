@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nova_jerusalem/config.dart';
 import 'package:nova_jerusalem/models.dart';
 import 'package:nova_jerusalem/screens/harpa_screen.dart';
+import 'package:nova_jerusalem/screens/redes_screen.dart';
 import 'package:nova_jerusalem/screens/localizacao_screen.dart';
 import 'package:nova_jerusalem/util/imagem.dart';
 
@@ -50,6 +51,21 @@ void main() {
       if (x.estrofes.isNotEmpty) expect(livres, contains(x.autor), reason: '${x.numero}');
     }
     expect(h.where((x) => x.estrofes.isNotEmpty).length, 69);
+  });
+
+  test('rede social: aceita @usuario ou link da própria rede e recusa o resto', () {
+    const i = 'instagram.com';
+    for (final v in ['@ad3.nova', 'ad3.nova', 'instagram.com/ad3.nova', 'http://www.instagram.com/ad3.nova']) {
+      final l = linkDaRede(i, v);
+      expect(l, isNotNull, reason: v);
+      expect(l, startsWith('https://'));
+      expect(nomeNaRede(l!), '@ad3.nova', reason: v);
+    }
+    expect(linkDaRede('youtube.com', '@canal'), 'https://www.youtube.com/@canal');
+    for (final v in ['', 'javascript:alert(1)', 'https://golpe.com/instagram.com', 'https://instagram.com.golpe.com/a',
+      'https://instagram.com@golpe.com/a', '<script>', 'instagram.com']) {
+      expect(linkDaRede(i, v), isNull, reason: v);
+    }
   });
 
   test('separa a agenda da congregação e a do campo pelo local', () {
