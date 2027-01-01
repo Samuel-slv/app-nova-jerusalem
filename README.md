@@ -12,7 +12,6 @@ Cópia secundária: https://samuel-slv.github.io/app-nova-jerusalem/ (GitHub Pag
 - Bíblia (Bíblia Livre, Textus Receptus, licença CC BY 3.0 BR; texto em `assets/biblia`)
 - Ofertar (PIX com QR Code e Copia e Cola)
 - Ministérios
-- Fale Conosco
 - Área da Liderança (cadeado no topo): administrador principal entra com e-mail; os outros, com nome de usuário (senha inicial trocada no primeiro login)
 - Política de Privacidade, Termos de Uso e Exclusão de dados (`/#/privacidade`, `/#/termos`, `/#/exclusao-de-dados`)
 

@@ -53,7 +53,7 @@ class _LegalScreenState extends State<LegalScreen> {
     if (e.isNotEmpty) partes.add('e-mail $e');
     if (m.isNotEmpty && m != e) partes.add('e-mail $m');
     if (w.isNotEmpty) partes.add('WhatsApp $w');
-    return partes.isEmpty ? 'os contatos da tela Fale Conosco' : partes.join(' ou ');
+    return partes.isEmpty ? 'atendimento presencial com o pastor ou a liderança, nos dias de culto' : partes.join(' ou ');
   }
 
   List<_Sec> _privacidade() => [

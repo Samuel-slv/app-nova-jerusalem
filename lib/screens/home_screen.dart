@@ -16,7 +16,6 @@ import 'biblia_screen.dart';
 import 'fotos_screen.dart';
 import 'harpa_screen.dart';
 import 'localizacao_screen.dart';
-import 'contato_screen.dart';
 import 'horarios_screen.dart';
 import 'eventos_screen.dart';
 import 'ministerios_screen.dart';
@@ -124,7 +123,6 @@ class _HomeScreenState extends State<HomeScreen> {
       _Item('Fotos', Icons.photo_library_outlined, () => _abrir(const FotosScreen())),
       _Item('Aniversários', Icons.cake_outlined, () => _abrir(const AniversariantesScreen())),
       _Item('Localização', Icons.place_outlined, () => _abrir(const LocalizacaoScreen())),
-      _Item('Fale Conosco', Icons.mail_outline, () => _abrir(const ContatoScreen())),
       if (_podeInstalar)
         _Item('Instalar site', Icons.install_mobile, _instalar),
     ];
