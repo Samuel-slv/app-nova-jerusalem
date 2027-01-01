@@ -9,7 +9,7 @@ Cópia secundária: https://samuel-slv.github.io/app-nova-jerusalem/ (GitHub Pag
 - Horário dos Cultos
 - Agenda do Campo (calendário colorido por tipo: Culto Geral, Santa Ceia, Senhoras, Senhores, Jovens, Quartenal, Crianças…)
 - Pedidos de Oração (público no mural ou privado; urgente; atendimento pela liderança)
-- Bíblia (Almeida Revista e Corrigida 1911)
+- Bíblia (Bíblia Livre, Textus Receptus, licença CC BY 3.0 BR; texto em `assets/biblia`)
 - Ofertar (PIX com QR Code e Copia e Cola)
 - Ministérios
 - Fale Conosco

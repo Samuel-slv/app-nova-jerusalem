@@ -88,7 +88,6 @@ class _LegalScreenState extends State<LegalScreen> {
           '• Cloudflare: hospedagem do site.',
           '• GitHub: hospedagem do site (GitHub Pages) e do código.',
           '• Google (gstatic): arquivos técnicos e fontes usados pela versão web do app.',
-          '• bible-api.com: texto da Bíblia, quando você abre a Bíblia.',
           'Alguns desses serviços podem armazenar dados fora do Brasil. Nesse caso, a transferência internacional segue o art. 33 da LGPD.',
           'Links de WhatsApp, Google Agenda e Google Maps só abrem esses serviços quando você toca neles. A partir daí valem as políticas de cada um.',
         ]),
@@ -130,7 +129,7 @@ class _LegalScreenState extends State<LegalScreen> {
           'As contribuições são voluntárias e feitas por PIX direto para a conta da igreja. O app só mostra a chave e o QR Code. Ele não processa pagamentos nem guarda dados bancários. Confira o nome do favorecido no app do seu banco antes de confirmar. Para dúvidas sobre uma contribuição, fale com a igreja pelo $_contato.',
         ]),
         const _Sec('Conteúdo de terceiros', [
-          'O texto bíblico vem da tradução Almeida Revista e Corrigida (1911), de domínio público, por meio do serviço bible-api.com, e pode ficar indisponível se esse serviço sair do ar. Os ícones usam a biblioteca Material Icons (licença Apache 2.0).',
+          'O texto bíblico é da Bíblia Livre (Textus Receptus), © 2018 Diego Santos, Mario Sérgio e Marco Teles (sites.google.com/site/biblialivre), usada sob a licença Creative Commons Atribuição 3.0 Brasil (creativecommons.org/licenses/by/3.0/br), com pequenas correções de digitação e espaçamento. Os ícones usam a biblioteca Material Icons (licença Apache 2.0).',
         ]),
         const _Sec('Área da liderança', [
           'O acesso é pessoal e intransferível, liberado pela própria igreja. Quem tem acesso deve manter a senha em sigilo e usar os dados dos pedidos apenas para o cuidado pastoral, nunca para outra finalidade.',

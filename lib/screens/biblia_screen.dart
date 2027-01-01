@@ -1,12 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
+import 'package:flutter/services.dart';
 
 import '../theme.dart';
 import '../widgets/comum.dart';
 
-/// Bíblia Almeida (Revista e Corrigida, 1911 — domínio público), via bible-api.com
+/// Bíblia Livre (Textus Receptus), licença CC BY 3.0 BR. O texto fica no próprio site, um arquivo por livro:
+/// assets/biblia/MAT.json = {"titulos": {"3": "Salmo de Davi..."}, "capitulos": [["versículo 1", ...], ...]}
 class Livro {
   final String id;
   final String nome;
@@ -138,11 +139,10 @@ class LeituraScreen extends StatefulWidget {
 }
 
 class _LeituraScreenState extends State<LeituraScreen> {
-  static final Map<String, List<MapEntry<int, String>>> _cache = {};
   static double _tamanho = 18;
 
   late int _cap = widget.capitulo;
-  List<MapEntry<int, String>>? _versos;
+  Map<String, dynamic>? _livro;
   String? _erro;
 
   @override
@@ -152,24 +152,12 @@ class _LeituraScreenState extends State<LeituraScreen> {
   }
 
   Future<void> _carregar() async {
-    setState(() {
-      _versos = null;
-      _erro = null;
-    });
-    final chave = '${widget.livro.id}/$_cap';
+    setState(() => _erro = null);
     try {
-      if (!_cache.containsKey(chave)) {
-        final r = await http.get(Uri.parse('https://bible-api.com/data/arc1911/$chave'));
-        if (r.statusCode != 200) throw 'Servidor respondeu ${r.statusCode}. Tente em alguns segundos.';
-        final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-        final vs = (j['verses'] as List)
-            .map((v) => MapEntry((v['verse'] as num).toInt(), (v['text'] as String).replaceAll('\n', ' ').trim()))
-            .toList();
-        _cache[chave] = vs;
-      }
-      if (mounted) setState(() => _versos = _cache[chave]);
-    } catch (e) {
-      if (mounted) setState(() => _erro = '$e');
+      final j = jsonDecode(await rootBundle.loadString('assets/biblia/${widget.livro.id}.json'));
+      if (mounted) setState(() => _livro = j as Map<String, dynamic>);
+    } catch (_) {
+      if (mounted) setState(() => _erro = 'Não foi possível abrir o texto. Confira a internet e tente de novo.');
     }
   }
 
@@ -177,7 +165,6 @@ class _LeituraScreenState extends State<LeituraScreen> {
     final n = _cap + delta;
     if (n < 1 || n > widget.livro.capitulos) return;
     setState(() => _cap = n);
-    _carregar();
   }
 
   @override
@@ -218,34 +205,66 @@ class _LeituraScreenState extends State<LeituraScreen> {
       ),
       body: _erro != null
           ? ErroView(mensagem: _erro!, onTentar: _carregar)
-          : _versos == null
+          : _livro == null
               ? const Carregando()
-              : Centralizado(
-                  max: 720,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-                    children: [
-                      SelectableText.rich(
-                        TextSpan(
-                          style: TextStyle(fontSize: _tamanho, height: 1.6, color: Colors.black87),
-                          children: [
-                            for (final v in _versos!) ...[
-                              TextSpan(
-                                text: '${v.key} ',
-                                style: TextStyle(
-                                    fontSize: _tamanho * 0.65, color: const Color(0xFF8A6A00), fontWeight: FontWeight.bold),
-                              ),
-                              TextSpan(text: '${v.value} '),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      const Text('Almeida Revista e Corrigida (1911) · bible-api.com',
-                          textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
-                    ],
-                  ),
+              : _texto(),
+    );
+  }
+
+  /// Um versículo por linha, com o número numa coluna à esquerda
+  Widget _texto() {
+    final versos = List<String>.from((_livro!['capitulos'] as List)[_cap - 1] as List);
+    final titulo = (_livro!['titulos'] as Map)['$_cap'] as String?;
+    return Centralizado(
+      max: 720,
+      child: SelectionArea(
+        child: ListView.builder(
+          key: ValueKey(_cap), // capítulo novo começa do alto
+          padding: const EdgeInsets.fromLTRB(12, 20, 20, 24),
+          itemCount: versos.length + 2,
+          itemBuilder: (context, i) {
+            if (i == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(left: 8, bottom: 16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${widget.livro.nome} $_cap',
+                      style: TextStyle(fontSize: _tamanho * 1.4, fontWeight: FontWeight.w700, color: Cores.azul)),
+                  if (titulo != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(titulo,
+                          style: TextStyle(fontSize: _tamanho * 0.85, fontStyle: FontStyle.italic, color: Colors.black54)),
+                    ),
+                ]),
+              );
+            }
+            if (i == versos.length + 1) {
+              return const Padding(
+                padding: EdgeInsets.only(top: 20),
+                child: Text('Bíblia Livre (Textus Receptus) · © 2018 Diego Santos, Mario Sérgio e Marco Teles · CC BY 3.0 BR',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
+              );
+            }
+            return Padding(
+              padding: EdgeInsets.only(bottom: _tamanho * 0.55),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                SizedBox(
+                  width: _tamanho * 1.7,
+                  child: Text('$i',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                          fontSize: _tamanho * 0.7, color: const Color(0xFF8A6A00), fontWeight: FontWeight.bold)),
                 ),
+                SizedBox(width: _tamanho * 0.6),
+                Expanded(
+                  child: Text(versos[i - 1],
+                      style: TextStyle(fontSize: _tamanho, height: 1.5, color: Colors.black87)),
+                ),
+              ]),
+            );
+          },
+        ),
+      ),
     );
   }
 }
