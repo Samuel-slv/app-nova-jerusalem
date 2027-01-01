@@ -37,6 +37,9 @@ class Auth {
   /// Nome mostrado na tela: o usuário (carol.cruz) ou o e-mail do administrador principal
   static String? get nomeAtual => emailAtual?.replaceAll(_dominioUsuario, '');
 
+  /// Dono: o administrador principal que entra com e-mail. Só ele dá ou tira o nível de principal.
+  static bool get ehDono => isPrincipal.value && !(emailAtual ?? _dominioUsuario).endsWith(_dominioUsuario);
+
   /// "Carol  Cruz" -> "carol.cruz" (igual a normalizar_usuario no banco)
   static String normalizarUsuario(String s) {
     const de = 'áàâãäéèêëíìîïóòôõöúùûüçñ', para = 'aaaaaeeeeiiiiooooouuuucn';

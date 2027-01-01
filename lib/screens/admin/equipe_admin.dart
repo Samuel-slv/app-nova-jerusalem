@@ -37,6 +37,8 @@ String _textoErro(Object e) {
   if (m.contains('senha fraca')) {
     return 'Essa senha é fácil demais para ficar definitiva. Marque "Trocar a senha no próximo login" ou use outra.';
   }
+  if (m.contains('só o dono')) return 'Só o dono do site pode fazer isso.';
+  if (m.contains('criar a senha dela')) return 'A pessoa precisa entrar e criar a senha dela antes.';
   if (m.contains('só o administrador principal')) return 'Só o administrador principal pode fazer isso.';
   if (m.contains('PGRST202')) return 'Falta instalar o login por usuário no banco (005_login_por_usuario.sql).';
   return 'Não foi possível concluir. Verifique a internet e tente de novo.';
@@ -274,7 +276,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
 
   Future<void> _remover(Map<String, dynamic> p) async {
     final nome = p['nome'] ?? p['usuario'] ?? p['email'];
-    if (!await confirmar(context, 'Remover o acesso de $nome?', sim: 'Remover')) return;
+    if (!await confirmar(context, 'Excluir o administrador $nome? Ele perde o acesso na hora.', sim: 'Excluir')) return;
     try {
       await Db.removerAdministrador((p['usuario'] ?? p['email']) as String, widget.minhaSenha);
       _recarregar();
@@ -283,8 +285,50 @@ class _EquipeAdminState extends State<EquipeAdmin> {
     }
   }
 
+  Future<void> _nivel(Map<String, dynamic> p) async {
+    final tirar = p['principal'] == true;
+    final nome = p['nome'] ?? p['usuario'];
+    if (!await confirmar(
+        context,
+        tirar
+            ? 'Tirar o nível principal de $nome? A pessoa continua como administrador comum.'
+            : 'Dar a $nome o nível principal? A pessoa vai poder adicionar, trocar a senha e excluir os outros '
+                'administradores. Ela não pode excluir você.',
+        sim: tirar ? 'Tirar' : 'Dar nível principal')) {
+      return;
+    }
+    try {
+      await Db.mudarNivel(p['usuario'] as String, !tirar, widget.minhaSenha);
+      _recarregar();
+    } catch (e) {
+      if (mounted) mostrarMsg(context, _textoErro(e));
+    }
+  }
+
+  /// Ações de cada pessoa. No dono, nenhuma; em outro principal, só o dono mexe.
+  Widget? _acoes(Map<String, dynamic> p) {
+    final usuario = p['usuario'];
+    final principal = p['principal'] == true;
+    if (principal && (usuario == null || !Auth.ehDono)) return null;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (usuario != null && Auth.ehDono && (principal || p['trocar_senha'] != true))
+        IconButton(
+          tooltip: principal ? 'Tirar o nível principal' : 'Dar o nível principal',
+          icon: Icon(principal ? Icons.star : Icons.star_border, color: const Color(0xFF8A6A00)),
+          onPressed: () => _nivel(p),
+        ),
+      if (usuario != null)
+        IconButton(tooltip: 'Trocar a senha', icon: const Icon(Icons.key), onPressed: () => _formulario(p)),
+      IconButton(
+        tooltip: 'Excluir administrador',
+        icon: const Icon(Icons.delete_outline, color: Color(0xFFC62828)),
+        onPressed: () => _remover(p),
+      ),
+    ]);
+  }
+
   String _status(Map<String, dynamic> p) {
-    if (p['principal'] == true) return 'Administrador principal';
+    if (p['principal'] == true && p['trocar_senha'] != true) return 'Administrador principal';
     if (p['ativado'] != true) return 'Convite antigo, sem acesso';
     if (p['trocar_senha'] != true) return 'Acesso ativo';
     final exp = DateTime.tryParse('${p['senha_expira']}')?.toLocal();
@@ -333,21 +377,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
                       title: Text((p['nome'] ?? p['usuario'] ?? p['email']) as String),
                       subtitle: Text('${p['usuario'] ?? p['email']}\n${_status(p)}'),
                       isThreeLine: true,
-                      trailing: p['principal'] == true
-                          ? null
-                          : Row(mainAxisSize: MainAxisSize.min, children: [
-                              if (p['usuario'] != null)
-                                IconButton(
-                                  tooltip: 'Trocar a senha',
-                                  icon: const Icon(Icons.key),
-                                  onPressed: () => _formulario(p),
-                                ),
-                              IconButton(
-                                tooltip: 'Remover acesso',
-                                icon: const Icon(Icons.person_remove_outlined, color: Color(0xFFC62828)),
-                                onPressed: () => _remover(p),
-                              ),
-                            ]),
+                      trailing: _acoes(p),
                     ),
                   ),
               ],

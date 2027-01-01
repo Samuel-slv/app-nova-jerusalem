@@ -188,6 +188,12 @@ class Db {
     await c.rpc('remover_administrador', params: {'p_login': login, 'p_minha_senha': minhaSenha});
   }
 
+  /// Dá ou tira o nível de administrador principal (só o dono)
+  static Future<void> mudarNivel(String usuario, bool principal, String minhaSenha) async {
+    await c.rpc('mudar_nivel',
+        params: {'p_usuario': usuario, 'p_principal': principal, 'p_minha_senha': minhaSenha});
+  }
+
   static Future<void> excluirMinhaConta() async {
     await c.rpc('excluir_minha_conta');
   }

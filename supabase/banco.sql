@@ -754,6 +754,30 @@ begin
 end;
 $$;
 
+-- Dono: o administrador principal que entra com e-mail (ou o SQL Editor)
+create or replace function public.eh_dono()
+returns boolean language sql stable security definer set search_path = public as $$
+  select session_user in ('postgres', 'supabase_admin') or (public.is_principal() and exists (
+    select 1 from public.admins
+    where usuario is null and lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))));
+$$;
+
+-- Dá (ou tira) o nível de administrador principal. Só o dono, com a senha dele.
+create or replace function public.mudar_nivel(p_usuario text, p_principal boolean, p_minha_senha text default null)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare r public.admins%rowtype;
+begin
+  perform public.exigir_principal(p_minha_senha);
+  if not public.eh_dono() then raise exception 'só o dono muda o nível'; end if;
+  select * into r from public.admins where usuario = p_usuario for update;
+  if not found then raise exception 'usuário não encontrado'; end if;
+  if p_principal is true and (r.trocar_senha or not r.ativado) then
+    raise exception 'a pessoa precisa criar a senha dela antes';
+  end if;
+  update public.admins set principal = p_principal is true where usuario = p_usuario;
+end;
+$$;
+
 -- Abre a tela "Novos administradores"
 create or replace function public.conferir_principal(p_minha_senha text)
 returns boolean language plpgsql volatile security definer set search_path = public as $$
@@ -812,6 +836,9 @@ begin
   perform public.exigir_principal(p_minha_senha);
   if length(coalesce(p_senha, '')) < 8 or octet_length(p_senha) > 72 then raise exception 'senha curta'; end if;
   if p_trocar is not true and public.senha_fraca(p_senha, v_usuario) then raise exception 'senha fraca'; end if;
+  if exists (select 1 from public.admins where usuario = v_usuario and principal) and not public.eh_dono() then
+    raise exception 'só o dono mexe em outro principal';
+  end if;
   update public.admins set trocar_senha = p_trocar is true,
          senha_expira = case when p_trocar then now() + interval '48 hours' end
    where usuario = v_usuario returning email into v_email;
@@ -823,14 +850,16 @@ begin
 end;
 $$;
 
--- Remove o acesso (pelo usuário ou, nos convites antigos, pelo e-mail). O principal não é removido.
+-- Remove o acesso (pelo usuário ou, nos convites antigos, pelo e-mail). O dono nunca é removido;
+-- quem recebeu o nível de principal, só o dono remove.
 create or replace function public.remover_administrador(p_login text, p_minha_senha text default null)
 returns void language plpgsql volatile security definer set search_path = public as $$
 declare r public.admins%rowtype;
 begin
   perform public.exigir_principal(p_minha_senha);
   delete from public.admins
-   where not principal and (usuario = p_login or email = p_login) returning * into r;
+   where (not principal or (usuario is not null and public.eh_dono()))
+     and (usuario = p_login or email = p_login) returning * into r;
   if not found then raise exception 'usuário não encontrado'; end if;
   delete from auth.users where lower(email) = lower(r.email);
 end;
@@ -917,13 +946,15 @@ declare f text;
 begin
   foreach f in array array['criar_usuario(text, text, boolean, text)',
                            'trocar_senha_usuario(text, text, boolean, text)',
-                           'remover_administrador(text, text)', 'conferir_principal(text)',
+                           'remover_administrador(text, text)', 'mudar_nivel(text, boolean, text)',
+                           'conferir_principal(text)',
                            'minha_situacao()', 'criar_minha_senha(text)', 'equipe_lista()'] loop
     execute format('revoke all on function public.%s from public, anon', f);
     execute format('grant execute on function public.%s to authenticated', f);
   end loop;
   revoke all on function public.exigir_principal(text) from public, anon, authenticated;
   revoke all on function public.sessao_valida(text) from public, anon, authenticated;
+  revoke all on function public.eh_dono() from public, anon, authenticated;
 end $$;
 
 -- E-mail de exemplo do banco.sql, se alguém rodou sem trocar: não pode ficar como administrador
