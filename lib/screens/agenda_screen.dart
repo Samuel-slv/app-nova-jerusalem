@@ -42,6 +42,8 @@ class _AgendaScreenState extends State<AgendaScreen> {
   DateTime _mes = DateTime(hojeIgreja().year, hojeIgreja().month);
   _Modo _modo = _Modo.mes; // computador: começa no mês
   _Modo _modoMobile = _Modo.semana; // celular: começa na faixa da semana
+  /// Celular: false = lista a semana (ou o mês) inteira; true = só o dia tocado
+  bool _soODia = false;
   List<Evento> _todos = [];
   bool _carregando = true;
   String? _erro;
@@ -118,6 +120,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
       });
 
   void _hoje() => setState(() {
+        _soODia = false;
         _selecionado = hojeIgreja();
         _mes = DateTime(_selecionado.year, _selecionado.month);
       });
@@ -524,7 +527,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
         if (_modoMobile == _Modo.semana) _faixaSemana() else _miniMes(),
         const SizedBox(height: 10),
         _filtrosLinha(),
-        ..._listaDoDiaMobile(),
+        ..._listaMobile(),
       ],
     );
   }
@@ -642,7 +645,15 @@ class _AgendaScreenState extends State<AgendaScreen> {
         ),
       );
 
+  /// Celular: tocar num dia mostra só ele; tocar de novo volta para a semana (ou o mês) inteira
+  void _tocarDia(DateTime d) {
+    final soltar = _soODia && mesmoDia(d, _selecionado);
+    _escolherDia(d);
+    setState(() => _soODia = !soltar);
+  }
+
   void _moverMobile(int dir) => setState(() {
+        _soODia = false;
         if (_modoMobile == _Modo.semana) {
           _selecionado = DateTime(_selecionado.year, _selecionado.month, _selecionado.day + 7 * dir);
           _mes = DateTime(_selecionado.year, _selecionado.month);
@@ -694,6 +705,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
       IconButton(
         tooltip: _modoMobile == _Modo.semana ? 'Ver o mês' : 'Ver a semana',
         onPressed: () => setState(() {
+          _soODia = false;
           _modoMobile = _modoMobile == _Modo.semana ? _Modo.mes : _Modo.semana;
           _mes = DateTime(_selecionado.year, _selecionado.month);
         }),
@@ -737,7 +749,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
             child: () {
               final dia = DateTime(ini.year, ini.month, ini.day + i);
               final evs = _doDia(dia);
-              final sel = mesmoDia(dia, _selecionado);
+              final sel = _soODia && mesmoDia(dia, _selecionado);
               final ehHoje = mesmoDia(dia, hoje);
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -751,7 +763,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: () => _escolherDia(dia),
+                      onTap: () => _tocarDia(dia),
                       child: Container(
                         height: 72,
                         decoration: BoxDecoration(
@@ -818,7 +830,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
                   final dia = DateTime(inicio.year, inicio.month, inicio.day + w * 7 + d);
                   final doMes = dia.month == _mes.month;
                   final evs = doMes ? _doDia(dia) : const <Evento>[];
-                  final sel = mesmoDia(dia, _selecionado);
+                  final sel = _soODia && mesmoDia(dia, _selecionado);
                   final ehHoje = mesmoDia(dia, hoje);
                   return Semantics(
                     button: doMes,
@@ -829,7 +841,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
                         : null,
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: doMes ? () => _escolherDia(dia) : null,
+                      onTap: doMes ? () => _tocarDia(dia) : null,
                       child: SizedBox(
                         height: 48,
                         child: ExcludeSemantics(
@@ -896,9 +908,59 @@ class _AgendaScreenState extends State<AgendaScreen> {
     );
   }
 
-  /// Cartões do dia escolhido
-  List<Widget> _listaDoDiaMobile() {
-    final evs = _doDia(_selecionado);
+  /// Lista embaixo do calendário: a semana (ou o mês) inteira, dia por dia; ou só o dia tocado.
+  List<Widget> _listaMobile() {
+    final semana = _modoMobile == _Modo.semana;
+    if (_soODia) {
+      final evs = _doDia(_selecionado);
+      return [
+        ..._blocoDia(_selecionado, evs),
+        if (evs.isEmpty) const Vazio(texto: 'Nenhum evento marcado neste dia.', icone: Icons.event_busy),
+        Center(
+          child: TextButton.icon(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            onPressed: () => setState(() => _soODia = false),
+            icon: const Icon(Icons.list),
+            label: Text(semana ? 'Ver a semana toda' : 'Ver o mês todo'),
+          ),
+        ),
+      ];
+    }
+    final ini = semana ? inicioSemana(_selecionado) : DateTime(_mes.year, _mes.month);
+    final fim = semana ? fimSemana(_selecionado) : DateTime(_mes.year, _mes.month + 1, 0);
+    final dias = <DateTime>[
+      for (var d = ini; !d.isAfter(fim); d = DateTime(d.year, d.month, d.day + 1))
+        if (_doDia(d).isNotEmpty) d
+    ];
+    if (dias.isEmpty) {
+      return [
+        const SizedBox(height: 12),
+        Vazio(texto: 'Nenhum evento marcado ${semana ? 'nesta semana' : 'neste mês'}.', icone: Icons.event_busy),
+      ];
+    }
+    // na semana ou no mês atual, os dias que já acabaram ficam recolhidos no fim
+    final hoje = hojeIgreja();
+    final atual = !hoje.isBefore(ini) && !hoje.isAfter(fim);
+    final passados = atual ? dias.where((d) => d.isBefore(hoje)).toList() : const <DateTime>[];
+    return [
+      for (final d in dias)
+        if (!passados.contains(d)) ..._blocoDia(d, _doDia(d)),
+      if (passados.isNotEmpty)
+        ExpansionTile(
+          key: PageStorageKey('passados-${chaveDia(ini)}-$semana'),
+          shape: const Border(),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+          leading: const Icon(Icons.history, color: Colors.black54),
+          title: const Text('Dias que já passaram',
+              style: TextStyle(fontWeight: FontWeight.w600, color: Colors.black87, fontSize: 15)),
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (final d in passados) ..._blocoDia(d, _doDia(d))],
+        ),
+    ];
+  }
+
+  /// Um dia da lista: data e os cartões dos eventos
+  List<Widget> _blocoDia(DateTime dia, List<Evento> evs) {
     final agora = agoraIgreja();
     return [
       Padding(
@@ -908,7 +970,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
             child: Semantics(
               header: true,
               child: Text(
-                DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(_selecionado),
+                DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(dia),
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Cores.azul),
               ),
             ),
@@ -916,12 +978,11 @@ class _AgendaScreenState extends State<AgendaScreen> {
           if (_podeGerenciar)
             IconButton(
               tooltip: 'Novo evento neste dia',
-              onPressed: () => _novo(_selecionado),
+              onPressed: () => _novo(dia),
               icon: const Icon(Icons.add_circle_outline, color: Cores.azul),
             ),
         ]),
       ),
-      if (evs.isEmpty) const Vazio(texto: 'Nenhum evento marcado neste dia.', icone: Icons.event_busy),
       for (final e in evs)
         EventoCard(
           evento: e,
