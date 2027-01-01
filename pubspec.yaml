@@ -15,7 +15,6 @@ dependencies:
   intl: any
   url_launcher: ^6.3.0
   qr_flutter: ^4.1.0
-  file_picker: ^8.1.2
 
 dev_dependencies:
   flutter_test:
@@ -27,8 +26,9 @@ flutter:
   assets:
     - assets/
     - assets/biblia/
-    # comando que o painel copia para instalar o login por usuário no Supabase
+    # comandos que o painel copia para instalar no Supabase
     - supabase/migracoes/005_login_por_usuario.sql
+    - supabase/migracoes/006_varios_pix.sql
 
 # Gera os ícones do site instalável (PWA) a partir de assets/icone.png
 flutter_launcher_icons:

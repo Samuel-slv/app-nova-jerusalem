@@ -115,7 +115,7 @@ class _AdminScreenState extends State<AdminScreen> {
             if (agenda) item(Icons.palette_outlined, 'Tipos de evento e cores', 'Culto geral, ceia, senhoras, jovens...',
                 () => abrir(const CategoriasAdmin())),
             if (Auth.pode('pix')) const Secao('Ofertas'),
-            if (Auth.pode('pix')) item(Icons.qr_code_2, 'Ofertas (PIX)', 'QR Code, chave PIX, titular e orientação',
+            if (Auth.pode('pix')) item(Icons.qr_code_2, 'Ofertas (PIX)', 'Um PIX para cada grupo, com horário para abrir e fechar',
                 () => abrir(const PixAdmin()), cor: const Color(0xFF15803D)),
             if (Auth.pode('pedidos')) const Secao('Cuidado pastoral'),
             if (Auth.pode('pedidos')) item(Icons.front_hand_outlined, 'Pedidos de oração', 'Abertos e encerrados, contatos e mural',

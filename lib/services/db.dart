@@ -1,9 +1,8 @@
-import 'dart:typed_data';
-
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
 import '../models.dart';
+import '../util/pix.dart';
 import '../util/semana.dart';
 
 /// Todas as conversas com o banco de dados (Supabase) ficam aqui.
@@ -52,25 +51,38 @@ class Db {
     }
   }
 
-  // ---------------- arquivos (imagem do QR Code do PIX) ----------------
-  /// Envia uma imagem para o armazenamento público e devolve (link público, caminho).
-  static Future<(String, String)> enviarImagem(String pasta, List<int> bytes, String extensao) async {
-    final ext = extensao.toLowerCase().replaceAll('jpeg', 'jpg');
-    final tipo = ext == 'png' ? 'image/png' : (ext == 'webp' ? 'image/webp' : 'image/jpeg');
-    final caminho = '$pasta/${DateTime.now().millisecondsSinceEpoch}.$ext';
-    await c.storage.from('publico').uploadBinary(
-          caminho,
-          Uint8List.fromList(bytes),
-          fileOptions: FileOptions(contentType: tipo, upsert: true),
-        );
-    return (c.storage.from('publico').getPublicUrl(caminho), caminho);
+  // ---------------- PIX (um por grupo, com horário) ----------------
+  /// O que o visitante pode ver agora: fora do horário o banco não entrega a chave.
+  static Future<List<Pix>> pixPublico() async {
+    try {
+      final r = await c.rpc('pix_publico');
+      return List<Map<String, dynamic>>.from(r as List).map(Pix.fromMap).toList();
+    } on PostgrestException catch (e) {
+      if (e.code != 'PGRST202') rethrow;
+      // banco ainda sem a migração 006: usa o PIX único do cadastro antigo
+      final d = await config();
+      if ((d['pix_chave'] ?? '').toString().trim().isEmpty) return const [];
+      return [
+        Pix.fromMap({
+          'id': 0,
+          'nome': 'Geral',
+          'aberto': true,
+          'modo': 'sempre',
+          'tipo': d['pix_tipo'],
+          'chave': d['pix_chave'],
+          'titular': d['pix_favorecido'],
+          'banco': d['pix_banco'],
+          'cidade': d['pix_cidade'],
+          'mensagem': d['pix_mensagem'],
+        })
+      ];
+    }
   }
 
-  static Future<void> apagarArquivo(String? caminho) async {
-    if (caminho == null || caminho.isEmpty) return;
-    try {
-      await c.storage.from('publico').remove([caminho]);
-    } catch (_) {}
+  /// Todos, para o painel (só quem tem a aba do PIX)
+  static Future<List<Pix>> pixTodos() async {
+    final r = await c.from('pix_chaves').select('*, aberto:aberto_agora').order('id', ascending: true);
+    return List<Map<String, dynamic>>.from(r).map(Pix.fromMap).toList();
   }
 
   // ---------------- agenda ----------------

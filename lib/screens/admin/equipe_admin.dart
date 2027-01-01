@@ -7,6 +7,7 @@ import '../../services/auth.dart';
 import '../../services/db.dart';
 import '../../theme.dart';
 import '../../widgets/comum.dart';
+import '../../widgets/instalar_sql.dart';
 
 /// Abre "Novos administradores". Só o administrador principal passa, confirmando a senha dele
 /// (o banco confere as duas coisas). Para os outros, aparece o aviso.
@@ -28,54 +29,9 @@ Future<void> abrirNovosAdministradores(BuildContext context) async {
   Navigator.push(context, MaterialPageRoute(builder: (_) => EquipeAdmin(minhaSenha: senha)));
 }
 
-/// O banco ainda não tem as funções desta tela?
-bool _faltaInstalar(Object e) => '$e'.contains('PGRST202');
-
-/// Passo único no Supabase: copia o comando certo e abre a página onde colar.
-Future<void> _mostrarInstalacao(BuildContext context) async {
-  final sql = await rootBundle.loadString('supabase/migracoes/005_login_por_usuario.sql');
-  final projeto = Uri.parse(Config.supabaseUrl).host.split('.').first;
-  if (!context.mounted) return;
-  await showDialog(
-    context: context,
-    builder: (ctx) {
-      var copiado = false;
-      return StatefulBuilder(
-        builder: (ctx, atualizar) => AlertDialog(
-          title: const Text('Falta um passo no Supabase'),
-          content: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Rode o comando mais novo para liberar esta opção. Faça no computador, se puder.'),
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: sql));
-                  atualizar(() => copiado = true);
-                },
-                icon: Icon(copiado ? Icons.check : Icons.copy),
-                label: Text(copiado ? '1. Comando copiado' : '1. Copiar o comando'),
-              ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: copiado
-                    ? () => abrirLink(ctx, 'https://supabase.com/dashboard/project/$projeto/sql/new')
-                    : null,
-                icon: const Icon(Icons.open_in_new),
-                label: const Text('2. Abrir o Supabase'),
-              ),
-              const SizedBox(height: 14),
-              const Text('3. Cole na área em branco (Ctrl+V).\n'
-                  '4. Clique em Run. Se abrir um aviso, confirme.\n'
-                  '5. Espere aparecer "Pronto! Login por usuário instalado."\n'
-                  '6. Volte aqui e tente de novo.'),
-            ]),
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar'))],
-        ),
-      );
-    },
-  );
-}
+bool _faltaInstalar(Object e) => faltaInstalar(e);
+Future<void> _mostrarInstalacao(BuildContext context) =>
+    mostrarInstalacao(context, '005_login_por_usuario.sql', 'Pronto! Login por usuário instalado.');
 
 String _textoErro(Object e) {
   final m = '$e';
