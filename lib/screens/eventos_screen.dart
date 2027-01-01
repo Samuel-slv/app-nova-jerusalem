@@ -116,7 +116,7 @@ class _EventosScreenState extends State<EventosScreen> {
   Widget _abaSemana() {
     final hoje = hojeIgreja();
     final ini = inicioSemana(hoje);
-    final fim = fimSemana(hoje);
+    final fim = fimListaSemana(hoje);
     final itens = eventosDaSemana(_eventos!, _cats, hoje);
     const textoVazio = 'Nada mais marcado nesta semana. No domingo entra a programação da semana nova.';
     final f = DateFormat("d 'de' MMMM", 'pt_BR');
@@ -303,7 +303,7 @@ class _CartaoEvento extends StatelessWidget {
                       [
                         if (mostrarDiaSemana)
                           DateFormat('EEEE', 'pt_BR').format(e.data) +
-                              (ate == null ? '' : ' a ${DateFormat('EEEE', 'pt_BR').format(ate!)}'),
+                              (ate == null ? '' : ' a ${DateFormat('EEEE, dd/MM', 'pt_BR').format(ate!)}'),
                         e.horario,
                       ].join(' · '),
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Cores.azul),

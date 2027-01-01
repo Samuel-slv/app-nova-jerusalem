@@ -36,13 +36,13 @@ void main() {
       [for (final i in eventosDaSemana(todos, cats, DateTime(2027, 11, dia))) i.evento.titulo];
 
   test('domingo entra a semana inteira, com o calendário geral e sem feriado', () {
-    expect(nomes(7), ['Santa Ceia', 'Domingo', 'Ensino', 'Senhoras', 'Lar', 'Ensino', 'Congresso Unificado']);
+    expect(nomes(7), ['Santa Ceia', 'Domingo', 'Ensino', 'Senhoras', 'Lar', 'Ensino', 'Congresso Unificado', 'Domingo']);
   });
   test('cada dia some quando o dia acaba', () {
     expect(nomes(9).first, 'Ensino');
     expect(nomes(10).first, 'Senhoras');
     expect(nomes(11).first, 'Lar');
-    expect(nomes(13), ['Congresso Unificado']);
+    expect(nomes(13), ['Congresso Unificado', 'Domingo']);
   });
   test('domingo seguinte troca a semana sozinho', () {
     expect(nomes(14), ['Domingo', 'Aniversário da Pastora']);
@@ -52,11 +52,14 @@ void main() {
     expect([for (final e in p) e.titulo], ['Aniversário da Pastora', 'Conferência']);
   });
   test('programação diária aparece uma vez só', () {
-    final c = [for (var d = 3; d <= 9; d++) ev('Campanha', d, mes: 1, h: '21:00')];
+    final c = [for (var d = 3; d <= 10; d++) ev('Campanha', d, mes: 1, h: '21:00')];
     final r = eventosDaSemana(c, cats, DateTime(2027, 1, 5));
     expect(r.length, 1);
     expect(r.first.evento.data.day, 5);
-    expect(r.first.ate!.day, 9);
+    expect(r.first.ate!.day, 10);
+    // a continuação na outra semana não se repete em Próximos eventos
+    final longa = [...c, ev('Campanha', 11, mes: 1, h: '21:00'), ev('Culto Geral', 29, mes: 1)];
+    expect([for (final e in eventosDepoisDaSemana(longa, cats, DateTime(2027, 1, 5), 3)) e.titulo], ['Culto Geral']);
   });
 
   final fixos = [

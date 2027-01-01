@@ -15,11 +15,18 @@ const categoriaComemorativas = 'Datas comemorativas';
 bool ehComemorativa(Evento e, List<Categoria> cats) =>
     cats.any((c) => c.id == e.categoriaId && c.nome == categoriaComemorativas);
 
-/// Eventos da semana de [hoje] (domingo a sábado): cultos da congregação + calendário geral.
+/// Último dia da lista "Eventos da semana": o domingo seguinte, para o pastor anunciar no domingo à
+/// noite a semana inteira, já com a EBD e o culto do outro domingo.
+DateTime fimListaSemana(DateTime hoje) {
+  final i = inicioSemana(hoje);
+  return DateTime(i.year, i.month, i.day + 7);
+}
+
+/// Eventos da semana de [hoje] (de domingo até o outro domingo): cultos da congregação + calendário geral.
 ///  • cada dia some à meia-noite, quando o dia acaba;
 ///  • no domingo entra sozinha a semana nova.
 List<ItemSemana> eventosDaSemana(List<Evento> todos, List<Categoria> cats, DateTime hoje) {
-  final fim = fimSemana(hoje);
+  final fim = fimListaSemana(hoje);
   final evs = todos
       .where((e) => !e.data.isBefore(hoje) && !e.data.isAfter(fim) && !ehComemorativa(e, cats))
       .toList()
@@ -48,9 +55,15 @@ List<ItemSemana> eventosDaSemana(List<Evento> todos, List<Categoria> cats, DateT
 /// Próximos eventos gerais depois desta semana (sem os cultos semanais da congregação e sem as
 /// datas comemorativas); só a próxima data de cada programação.
 List<Evento> eventosDepoisDaSemana(List<Evento> todos, List<Categoria> cats, DateTime hoje, int limite) {
-  final fim = fimSemana(hoje);
+  final fim = fimListaSemana(hoje);
   final vistos = <String>{};
-  final evs = todos.where((e) => e.data.isAfter(fim) && !e.cultoLocal && !ehComemorativa(e, cats)).toList()
+  // continuação de programação diária que já está na lista da semana (ex.: Campanha de Oração)
+  bool continua(Evento e) {
+    final vespera = DateTime(e.data.year, e.data.month, e.data.day - 1);
+    return todos.any((o) => o.data == vespera && o.titulo == e.titulo && o.horaInicio == e.horaInicio);
+  }
+
+  final evs = todos.where((e) => e.data.isAfter(fim) && !e.cultoLocal && !ehComemorativa(e, cats) && !continua(e)).toList()
     ..sort((a, b) => a.inicio.compareTo(b.inicio));
   return evs.where((e) => vistos.add(e.titulo)).take(limite).toList();
 }

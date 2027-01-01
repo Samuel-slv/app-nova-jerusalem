@@ -11,7 +11,7 @@ import '../util/semana.dart';
 import '../util/tempo.dart';
 import 'evento_widgets.dart';
 
-/// Tela inicial: "Eventos da semana" (domingo a sábado: cultos da congregação + calendário geral,
+/// Tela inicial: "Eventos da semana" (até o outro domingo: cultos da congregação + calendário geral,
 /// cada dia some à meia-noite) e "Próximos eventos" gerais, no máximo [limite].
 /// Lê a agenda do banco e se atualiza sozinho quando a liderança muda algo (tempo real).
 class EventosDestaque extends StatefulWidget {
@@ -134,7 +134,7 @@ class _EventosDestaqueState extends State<EventosDestaque> {
     final ehHoje = e.data == hoje;
     final dia = DateFormat('EEE', 'pt_BR').format(e.data).replaceAll('.', '').toUpperCase();
     final detalhes = [
-      if (item.ate != null) 'todo dia até ${DateFormat('EEEE', 'pt_BR').format(item.ate!)}',
+      if (item.ate != null) 'todo dia até ${DateFormat('EEEE, dd/MM', 'pt_BR').format(item.ate!)}',
       e.horario,
       if (e.local != null) e.local!,
     ].join(' · ');
