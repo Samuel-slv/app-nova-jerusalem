@@ -80,7 +80,7 @@ jobs:
           sed -i "s#<base href=\"/\">#<base href=\"/${{ github.event.repository.name }}/\">#" site_pages/index.html
           grep -o '<base href="[^"]*">' site_pages/index.html
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site_pages
 
