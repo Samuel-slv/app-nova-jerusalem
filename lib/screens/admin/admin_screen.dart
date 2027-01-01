@@ -68,7 +68,7 @@ class AdminScreen extends StatelessWidget {
             const Secao('Programação'),
             item(Icons.calendar_month, 'Agenda e eventos', 'Novo evento, editar e excluir — aparece na agenda e nos destaques',
                 () => abrir(const AgendaScreen(gerenciar: true))),
-            item(Icons.church_outlined, 'Cultos da semana', 'Publicar e confirmar a programação da semana',
+            item(Icons.church_outlined, 'Eventos da semana', 'Conferir, ajustar e confirmar a programação da semana',
                 () => abrir(const CultosSemanaAdmin())),
             item(Icons.event_repeat, 'Programações recorrentes', 'Agenda automática: semanal, quinzenal, 1º domingo...',
                 () => abrir(const RecorrenciasAdmin())),

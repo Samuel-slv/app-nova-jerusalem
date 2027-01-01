@@ -439,7 +439,7 @@ class _RecorrenciaFormScreenState extends State<RecorrenciaFormScreen> {
               value: _ehCulto,
               onChanged: (v) => setState(() => _ehCulto = v),
               title: const Text('É um culto da programação semanal'),
-              subtitle: const Text('Aparece em "Cultos desta semana".'),
+              subtitle: const Text('Aparece em "Eventos da semana" (e não nas listas de eventos).'),
             ),
             const Secao('Quando acontece'),
             SegmentedButton<_Freq>(

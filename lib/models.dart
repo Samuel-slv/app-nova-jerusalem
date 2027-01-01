@@ -79,7 +79,7 @@ class Evento {
   final String? local;
   final String? descricao;
 
-  /// Culto da programação semanal (aparece em "Cultos desta semana")
+  /// Culto da programação semanal (aparece em "Eventos da semana")
   final bool ehCulto;
 
   /// Pastor/liderança confirmou este culto para a semana
@@ -147,7 +147,7 @@ class Evento {
   bool jaPassou(DateTime agora) => termino.isBefore(agora);
 
   /// Culto semanal da congregação (veio da programação recorrente): aparece no Horário dos Cultos,
-  /// em "Cultos desta semana" e na agenda, mas não nas listas de eventos.
+  /// em "Eventos da semana" e na agenda, mas não nas listas de eventos.
   bool get cultoLocal => ehCulto && recorrenciaId != null;
 
   /// Sem horário porque ainda será definido (a descrição começa com "Horário a confirmar")

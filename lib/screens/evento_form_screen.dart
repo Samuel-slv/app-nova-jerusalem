@@ -16,7 +16,7 @@ class EventoFormScreen extends StatefulWidget {
   final DateTime dataInicial;
   final Evento? evento;
 
-  /// Já abrir marcado como "culto da programação semanal" (ex.: tela Cultos da semana)
+  /// Já abrir marcado como "culto da programação semanal" (ex.: tela Eventos da semana)
   final bool cultoInicial;
   const EventoFormScreen({
     super.key,
@@ -390,7 +390,7 @@ class _EventoFormScreenState extends State<EventoFormScreen> {
               value: _ehCulto,
               onChanged: (v) => setState(() => _ehCulto = v),
               title: const Text('É culto da programação semanal'),
-              subtitle: const Text('Aparece em "Cultos desta semana" na página de eventos.'),
+              subtitle: const Text('Aparece em "Eventos da semana" na página de eventos.'),
             ),
             const SizedBox(height: 14),
             Card(

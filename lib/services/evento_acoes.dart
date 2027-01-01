@@ -7,7 +7,7 @@ import '../widgets/comum.dart';
 import 'db.dart';
 import 'recorrencia_db.dart';
 
-/// Apagar um evento da agenda (usado pela Agenda, Eventos e Cultos da semana).
+/// Apagar um evento da agenda (usado pela Agenda, Eventos e Eventos da semana).
 /// Evento que se repete: pergunta se apaga só esta data ou esta e as próximas.
 /// Retorna true se algo foi apagado.
 Future<bool> apagarEvento(BuildContext context, Evento e) async {

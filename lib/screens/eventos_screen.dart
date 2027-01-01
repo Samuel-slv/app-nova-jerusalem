@@ -5,13 +5,14 @@ import '../models.dart';
 import '../services/ao_vivo.dart';
 import '../services/db.dart';
 import '../theme.dart';
+import '../util/semana.dart';
 import '../util/tempo.dart';
 import '../widgets/comum.dart';
 import '../widgets/eventos_destaque.dart';
 import 'agenda_screen.dart';
 
 /// Página pública de eventos (somente leitura).
-/// Barra superior com abas: "Cultos desta semana" + um mês por aba (12 meses a partir do atual).
+/// Barra superior com abas: "Eventos da semana" + um mês por aba (12 meses a partir do atual).
 /// Atualiza sozinha quando a liderança muda a agenda (tempo real).
 class EventosScreen extends StatefulWidget {
   const EventosScreen({super.key});
@@ -94,7 +95,7 @@ class _EventosScreenState extends State<EventosScreen> {
             indicatorWeight: 3,
             labelStyle: const TextStyle(fontWeight: FontWeight.w700),
             tabs: [
-              const Tab(icon: Icon(Icons.church_outlined, size: 18), iconMargin: EdgeInsets.zero, text: 'Cultos desta semana'),
+              const Tab(icon: Icon(Icons.church_outlined, size: 18), iconMargin: EdgeInsets.zero, text: 'Eventos da semana'),
               for (final m in meses) Tab(text: _nomeMes(m)),
             ],
           ),
@@ -104,28 +105,20 @@ class _EventosScreenState extends State<EventosScreen> {
             : _eventos == null
                 ? const Carregando()
                 : TabBarView(children: [
-                    _abaCultos(),
+                    _abaSemana(),
                     for (final m in meses) _abaMes(m),
                   ]),
       ),
     );
   }
 
-  // ------------------------------------------------------------------ Cultos desta semana
-  Widget _abaCultos() {
-    final agora = agoraIgreja();
+  // ------------------------------------------------------------------ Eventos da semana
+  Widget _abaSemana() {
     final hoje = hojeIgreja();
     final ini = inicioSemana(hoje);
     final fim = fimSemana(hoje);
-    final daSemana =
-        _eventos!.where((e) => e.ehCulto && !e.data.isBefore(ini) && !e.data.isAfter(fim)).toList();
-    final cultos = daSemana.where((e) => !e.jaPassou(agora)).toList()
-      ..sort((a, b) => a.inicio.compareTo(b.inicio));
-    // Sem nenhum culto na semana = ainda não publicada; com cultos, mas todos passados = já aconteceram
-    final textoVazio = daSemana.isEmpty
-        ? 'A programação de cultos desta semana ainda não foi publicada. Consulte também a Agenda do Campo.'
-        : 'Os cultos desta semana já aconteceram. '
-            'A programação da próxima semana aparece aqui assim que for publicada.';
+    final itens = eventosDaSemana(_eventos!, _cats, hoje);
+    const textoVazio = 'Nada mais marcado nesta semana. No domingo entra a programação da semana nova.';
     final f = DateFormat("d 'de' MMMM", 'pt_BR');
 
     return RefreshIndicator(
@@ -146,7 +139,7 @@ class _EventosScreenState extends State<EventosScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Cultos desta semana',
+                    const Text('Eventos da semana',
                         style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700)),
                     Text('${f.format(ini)} a ${f.format(fim)}',
                         style: const TextStyle(color: Colors.white70, fontSize: 13)),
@@ -155,10 +148,12 @@ class _EventosScreenState extends State<EventosScreen> {
               ]),
             ),
             const SizedBox(height: 14),
-            if (cultos.isEmpty)
-              Vazio(texto: textoVazio, icone: Icons.event_available)
+            if (itens.isEmpty)
+              const Vazio(texto: textoVazio, icone: Icons.event_available)
             else
-              for (final e in cultos) _CartaoEvento(evento: e, cats: _cats, mostrarDiaSemana: true, aposMudar: _carregar),
+              for (final i in itens)
+                _CartaoEvento(
+                    evento: i.evento, ate: i.ate, cats: _cats, mostrarDiaSemana: true, aposMudar: _carregar),
           ],
         ),
       ),
@@ -168,7 +163,7 @@ class _EventosScreenState extends State<EventosScreen> {
   // ------------------------------------------------------------------ mês
   Widget _abaMes(DateTime mes) {
     final agora = agoraIgreja();
-    // os cultos semanais da congregação ficam na aba "Cultos desta semana" e no Horário dos Cultos
+    // os cultos semanais da congregação ficam na aba "Eventos da semana" e no Horário dos Cultos
     final doMes = _eventos!
         .where((e) => !e.cultoLocal && e.data.year == mes.year && e.data.month == mes.month)
         .toList()
@@ -246,12 +241,16 @@ class _CartaoEvento extends StatelessWidget {
   final List<Categoria> cats;
   final bool esmaecido;
   final bool mostrarDiaSemana;
+
+  /// Último dia, quando a mesma programação se repete em dias seguidos
+  final DateTime? ate;
   final VoidCallback? aposMudar;
   const _CartaoEvento({
     required this.evento,
     required this.cats,
     this.esmaecido = false,
     this.mostrarDiaSemana = false,
+    this.ate,
     this.aposMudar,
   });
 
@@ -299,11 +298,16 @@ class _CartaoEvento extends StatelessWidget {
                 Row(children: [
                   const Icon(Icons.schedule, size: 16, color: Cores.azul),
                   const SizedBox(width: 4),
-                  Text(
-                    mostrarDiaSemana
-                        ? '${DateFormat('EEEE', 'pt_BR').format(e.data)} · ${e.horario}'
-                        : e.horario,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Cores.azul),
+                  Expanded(
+                    child: Text(
+                      [
+                        if (mostrarDiaSemana)
+                          DateFormat('EEEE', 'pt_BR').format(e.data) +
+                              (ate == null ? '' : ' a ${DateFormat('EEEE', 'pt_BR').format(ate!)}'),
+                        e.horario,
+                      ].join(' · '),
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Cores.azul),
+                    ),
                   ),
                 ]),
                 if (e.local != null)

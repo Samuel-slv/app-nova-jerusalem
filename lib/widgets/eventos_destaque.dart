@@ -7,12 +7,12 @@ import '../services/ao_vivo.dart';
 import '../services/db.dart';
 import '../services/evento_acoes.dart';
 import '../theme.dart';
+import '../util/semana.dart';
 import '../util/tempo.dart';
-import 'comum.dart';
 import 'evento_widgets.dart';
 
-/// Prévia dos próximos acontecimentos (tela inicial): no máximo [limite] eventos
-/// que ainda não terminaram (relógio da igreja), em cartões, + "Ver todos os eventos".
+/// Tela inicial: "Eventos da semana" (domingo a sábado: cultos da congregação + calendário geral,
+/// cada dia some à meia-noite) e "Próximos eventos" gerais, no máximo [limite].
 /// Lê a agenda do banco e se atualiza sozinho quando a liderança muda algo (tempo real).
 class EventosDestaque extends StatefulWidget {
   /// true = cores para fundo escuro (tela inicial)
@@ -81,36 +81,21 @@ class _EventosDestaqueState extends State<EventosDestaque> {
       if (_erro) return const SizedBox.shrink();
       return const SizedBox(height: 8);
     }
-    final agora = agoraIgreja();
     final hoje = hojeIgreja();
-    // Sem os cultos semanais da congregação (ficam no Horário dos Cultos) e só a próxima data de
-    // cada programação (ex.: a Campanha de Oração, que é diária, não ocupa a lista inteira)
-    final vistos = <String>{};
-    final proximos = _eventos!
-        .where((e) => !e.cultoLocal && !e.jaPassou(agora) && vistos.add(e.titulo))
-        .take(widget.limite)
-        .toList();
+    final semana = eventosDaSemana(_eventos!, _cats, hoje);
+    final proximos = eventosDepoisDaSemana(_eventos!, _cats, hoje, widget.limite);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.only(bottom: 8, top: 4),
-        child: Semantics(
-          header: true,
-          child: Row(children: [
-            Icon(Icons.upcoming_outlined, size: 18, color: _destaque),
-            const SizedBox(width: 6),
-            Text('PRÓXIMOS EVENTOS',
-                style: TextStyle(color: _destaque, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1)),
-          ]),
-        ),
-      ),
-      if (proximos.isEmpty)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8, left: 2),
-          child: Text('Nenhum evento marcado por enquanto.', style: TextStyle(color: _textoFraco, fontSize: 14)),
-        )
+      _titulo('EVENTOS DA SEMANA', Icons.church_outlined),
+      if (semana.isEmpty)
+        _vazio('Nada mais marcado nesta semana. No domingo entra a programação da semana nova.')
       else
+        for (final i in semana) _linhaSemana(i, hoje),
+      if (proximos.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        _titulo('PRÓXIMOS EVENTOS', Icons.upcoming_outlined),
         for (final e in proximos) _item(e, hoje),
+      ],
       if (widget.onVerTodos != null)
         Align(
           alignment: Alignment.centerRight,
@@ -122,6 +107,83 @@ class _EventosDestaqueState extends State<EventosDestaque> {
           ),
         ),
     ]);
+  }
+
+  Widget _titulo(String t, IconData icone) => Padding(
+        padding: const EdgeInsets.only(bottom: 8, top: 4),
+        child: Semantics(
+          header: true,
+          child: Row(children: [
+            Icon(icone, size: 18, color: _destaque),
+            const SizedBox(width: 6),
+            Text(t,
+                style: TextStyle(color: _destaque, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1)),
+          ]),
+        ),
+      );
+
+  Widget _vazio(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 8, left: 2),
+        child: Text(t, style: TextStyle(color: _textoFraco, fontSize: 14)),
+      );
+
+  /// Linha compacta da semana: dia na cor do tipo, nome, horário e local
+  Widget _linhaSemana(ItemSemana item, DateTime hoje) {
+    final e = item.evento;
+    final cor = catPorId(_cats, e.categoriaId)?.color ?? Colors.grey;
+    final ehHoje = e.data == hoje;
+    final dia = DateFormat('EEE', 'pt_BR').format(e.data).replaceAll('.', '').toUpperCase();
+    final detalhes = [
+      if (item.ate != null) 'todo dia até ${DateFormat('EEEE', 'pt_BR').format(item.ate!)}',
+      e.horario,
+      if (e.local != null) e.local!,
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: widget.escuro ? Colors.white.withValues(alpha: ehHoje ? 0.24 : 0.12) : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => abrirEvento(context, e, _cats, aposMudar: _carregar),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Row(children: [
+              Container(
+                width: 46,
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(8)),
+                child: Column(children: [
+                  Text(dia, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                  Text('${e.data.day}',
+                      style:
+                          const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, height: 1.1)),
+                ]),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(e.titulo,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: _texto, fontSize: 15, fontWeight: FontWeight.w700, height: 1.2)),
+                  Text(detalhes,
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: _textoFraco, fontSize: 13)),
+                ]),
+              ),
+              if (ehHoje)
+                Container(
+                  margin: const EdgeInsets.only(left: 6, right: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: Cores.dourado, borderRadius: BorderRadius.circular(8)),
+                  child: const Text('HOJE',
+                      style: TextStyle(color: Colors.black, fontSize: 10, fontWeight: FontWeight.w800)),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _item(Evento e, DateTime hoje) {

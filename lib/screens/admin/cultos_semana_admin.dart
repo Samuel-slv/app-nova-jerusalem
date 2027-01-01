@@ -6,14 +6,15 @@ import '../../services/ao_vivo.dart';
 import '../../services/db.dart';
 import '../../services/evento_acoes.dart';
 import '../../theme.dart';
+import '../../util/semana.dart';
 import '../../util/tempo.dart';
 import '../../widgets/comum.dart';
 import '../evento_form_screen.dart';
 
-/// Cultos da semana — para o pastor publicar/confirmar a programação da semana
+/// Eventos da semana — para o pastor publicar/confirmar a programação da semana
 /// (ex.: no domingo à noite, depois do culto). Mostra os 7 dias (domingo a sábado),
-/// inclusive os cultos gerados pelas programações recorrentes.
-/// O que é cadastrado aqui aparece em Eventos > "Cultos desta semana".
+/// já preenchidos com os cultos da congregação e com a programação do calendário geral.
+/// Aparece na tela inicial e em Eventos > "Eventos da semana".
 class CultosSemanaAdmin extends StatefulWidget {
   const CultosSemanaAdmin({super.key});
   @override
@@ -56,7 +57,7 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
       final fim = _fimSemana;
       if (!mounted) return;
       setState(() {
-        _cultos = evs.where((e) => e.ehCulto && !e.data.isAfter(fim)).toList()
+        _cultos = evs.where((e) => !e.data.isAfter(fim) && !ehComemorativa(e, cats)).toList()
           ..sort((a, b) => a.inicio.compareTo(b.inicio));
         _cats = cats;
         _erro = null;
@@ -113,11 +114,11 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
     final pendentes = (_cultos ?? []).where((e) => !e.confirmado).toList();
     if (pendentes.isEmpty) {
       mostrarMsg(context, (_cultos ?? []).isEmpty
-          ? 'Não há cultos cadastrados nesta semana.'
-          : 'Todos os cultos desta semana já estão confirmados.');
+          ? 'Não há eventos nesta semana.'
+          : 'Todos os eventos desta semana já estão confirmados.');
       return;
     }
-    if (!await confirmar(context, 'Confirmar ${pendentes.length} culto(s) da semana? Eles aparecem com o selo "Confirmado" no site.',
+    if (!await confirmar(context, 'Confirmar ${pendentes.length} evento(s) da semana? Eles aparecem com o selo "Confirmado" no site.',
         sim: 'Confirmar')) {
       return;
     }
@@ -137,7 +138,7 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Cultos da semana')),
+      appBar: AppBar(title: const Text('Eventos da semana')),
       body: _erro != null
           ? ErroView(mensagem: _erro!, onTentar: _carregar)
           : RefreshIndicator(
@@ -174,8 +175,9 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'Cadastre ou confira os cultos da semana. Eles aparecem em Eventos > "Cultos desta semana" '
-                      'e somem de lá sozinhos depois que acontecem (continuam salvos na agenda).',
+                      'A semana já vem pronta: cultos da congregação + calendário geral. Toque no lápis para ajustar só '
+                      'aquele dia (ex.: a casa do culto no lar, ou se quarta é de senhoras ou de senhores) ou em '
+                      '"Adicionar" para incluir algo. No site, cada dia some à meia-noite (continua salvo na agenda).',
                       style: TextStyle(color: Colors.black54, fontSize: 13),
                     ),
                     const SizedBox(height: 10),
@@ -222,14 +224,14 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
             style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
             onPressed: () => _novo(dia),
             icon: const Icon(Icons.add),
-            label: const Text('Culto'),
+            label: const Text('Adicionar'),
           ),
         ]),
       ),
       if (cultos.isEmpty)
         const Padding(
           padding: EdgeInsets.only(left: 12, bottom: 4),
-          child: Text('Sem culto neste dia', style: TextStyle(color: Colors.black54)),
+          child: Text('Nada marcado neste dia', style: TextStyle(color: Colors.black54)),
         ),
       for (final e in cultos) _cartao(e),
     ];
@@ -256,6 +258,8 @@ class _CultosSemanaAdminState extends State<CultosSemanaAdmin> {
                   if (e.confirmado)
                     const Text('✓ Confirmado',
                         style: TextStyle(color: Color(0xFF15803D), fontWeight: FontWeight.w700, fontSize: 12)),
+                  if ((e.descricao ?? '').contains('Calendário geral'))
+                    const Text('Calendário geral', style: TextStyle(color: Color(0xFF946A00), fontSize: 12)),
                   if (e.recorrenciaId != null)
                     Text(e.personalizado ? 'Recorrente (editado)' : 'Recorrente',
                         style: const TextStyle(color: Cores.azul, fontSize: 12)),
