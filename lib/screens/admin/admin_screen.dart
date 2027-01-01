@@ -6,6 +6,7 @@ import '../../widgets/comum.dart';
 import '../agenda_screen.dart';
 import '../horarios_screen.dart';
 import '../ministerios_screen.dart';
+import 'carregar_agenda.dart';
 import 'categorias_admin.dart';
 import 'config_admin.dart';
 import 'cultos_semana_admin.dart';
@@ -65,6 +66,7 @@ class AdminScreen extends StatelessWidget {
                 ),
               ]),
             ),
+            const CartaoAgenda2027(),
             const Secao('Programação'),
             item(Icons.calendar_month, 'Agenda e eventos', 'Novo evento, editar e excluir — aparece na agenda e nos destaques',
                 () => abrir(const AgendaScreen(gerenciar: true))),
