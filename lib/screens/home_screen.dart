@@ -150,6 +150,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SafeArea(
           child: Column(children: [
             _topo(),
+            if (!_largo) _navCelular(),
             if (_podeInstalar && !_fecharFaixaInstalar) _faixaInstalar(),
             Expanded(
               child: SingleChildScrollView(
@@ -175,12 +176,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       childAspectRatio: 0.78,
                       children: [for (final i in itens) _Botao(item: i)],
                     ),
-                    const SizedBox(height: 20),
-                    Wrap(alignment: WrapAlignment.center, children: [
-                      _LinkRodape('Privacidade', () => Navigator.pushNamed(context, '/privacidade')),
-                      _LinkRodape('Termos de uso', () => Navigator.pushNamed(context, '/termos')),
-                      _LinkRodape('Exclusão de dados', () => Navigator.pushNamed(context, '/exclusao-de-dados')),
-                    ]),
                   ]),
                 ),
               ),
@@ -220,6 +215,25 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
 
+  /// Computador: os links cabem na barra de cima. Celular: vão numa faixa logo abaixo.
+  bool get _largo => MediaQuery.sizeOf(context).width >= 760;
+
+  List<Widget> _links() => [
+        for (final (nome, rota) in const [
+          ('Privacidade', '/privacidade'),
+          ('Termos de uso', '/termos'),
+          ('Exclusão de dados', '/exclusao-de-dados'),
+        ])
+          _LinkTopo(nome, () => Navigator.pushNamed(context, rota)),
+      ];
+
+  Widget _navCelular() => Container(
+        width: double.infinity,
+        color: Cores.principal,
+        // letras grandes ou tela pequena: encolhe para caber numa linha só
+        child: FittedBox(fit: BoxFit.scaleDown, child: Row(children: _links())),
+      );
+
   Widget _topo() {
     return Container(
       color: Colors.black.withValues(alpha: 0.85),
@@ -245,6 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
           ]),
         ),
+        if (_largo) ..._links(),
         if (kIsWeb)
           const IconButton(
             tooltip: 'Recarregar a página',
@@ -311,15 +326,14 @@ class _Botao extends StatelessWidget {
   }
 }
 
-class _LinkRodape extends StatelessWidget {
+class _LinkTopo extends StatelessWidget {
   final String texto;
   final VoidCallback onTap;
-  const _LinkRodape(this.texto, this.onTap);
+  const _LinkTopo(this.texto, this.onTap);
   @override
   Widget build(BuildContext context) => TextButton(
+        style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(48, 44)),
         onPressed: onTap,
-        child: Text(texto,
-            style: const TextStyle(color: Colors.white, fontSize: 13, decoration: TextDecoration.underline,
-                decorationColor: Colors.white)),
+        child: Text(texto, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
       );
 }
