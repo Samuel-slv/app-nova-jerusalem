@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/auth.dart';
 import '../../theme.dart';
+import '../../widgets/verde.dart';
 import 'admin_screen.dart';
 import 'nova_senha_screen.dart';
 
@@ -102,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     return Theme(
       data: Theme.of(context)
-          .copyWith(colorScheme: ColorScheme.fromSeed(seedColor: _Verde.fachada, primary: _Verde.escuro)),
+          .copyWith(colorScheme: ColorScheme.fromSeed(seedColor: Verde.fachada, primary: Verde.escuro)),
       child: Scaffold(
         backgroundColor: Colors.white,
         body: largo
@@ -125,7 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ])
             : Column(children: [
                 CustomPaint(
-                  painter: const _Listas(),
+                  painter: const ListasVerdes(),
                   child: const SafeArea(
                     bottom: false,
                     child: Padding(
@@ -144,7 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
     Widget rotulo(String t) => ExcludeSemantics(
         child: Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Text(t, style: const TextStyle(fontWeight: FontWeight.w600, color: _Verde.maisEscuro))));
+            child: Text(t, style: const TextStyle(fontWeight: FontWeight.w600, color: Verde.maisEscuro))));
     InputDecoration caixa([String? dica]) {
       final b = OutlineInputBorder(
           borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF8592A6)));
@@ -154,7 +155,7 @@ class _LoginScreenState extends State<LoginScreen> {
     return AutofillGroup(
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Text('Acessar o painel',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: _Verde.maisEscuro)),
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: Verde.maisEscuro)),
         const SizedBox(height: 4),
         const Text('Acesso restrito ao pastor e à liderança', style: TextStyle(color: Color(0xFF55637A))),
         const SizedBox(height: 22),
@@ -204,7 +205,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 22),
         FilledButton(
           style: FilledButton.styleFrom(
-              backgroundColor: _Verde.escuro, minimumSize: const Size.fromHeight(48)),
+              backgroundColor: Verde.escuro, minimumSize: const Size.fromHeight(48)),
           onPressed: _carregando ? null : _entrar,
           child: _carregando
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -239,7 +240,7 @@ class _Logo extends StatelessWidget {
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
         child: Image.asset('assets/logo_ad3.png',
-            color: _Verde.escuro,
+            color: Verde.escuro,
             semanticLabel: 'Logo AD3', errorBuilder: (_, __, ___) => const SizedBox()),
       );
 }
@@ -261,40 +262,6 @@ class _Nome extends StatelessWidget {
       );
 }
 
-/// Cores da fachada da Nova Jerusalém
-class _Verde {
-  static const fachada = Color(0xFF2F7D2B);
-  static const escuro = Color(0xFF1F5E1E);
-  static const maisEscuro = Color(0xFF17491A);
-}
-
-/// Faixas verdes, umas mais escuras, separadas por listas brancas (como a parede da igreja)
-void _faixas(Canvas canvas, Rect r, double alturaFaixa, double lista) {
-  const tons = [_Verde.fachada, _Verde.escuro, _Verde.fachada, _Verde.fachada, _Verde.maisEscuro];
-  canvas.save();
-  canvas.clipRect(r);
-  var i = 0;
-  for (var y = r.top; y < r.bottom; y += alturaFaixa, i++) {
-    canvas.drawRect(Rect.fromLTWH(r.left, y, r.width, alturaFaixa + 1), Paint()..color = tons[i % tons.length]);
-    if (i > 0) canvas.drawRect(Rect.fromLTWH(r.left, y, r.width, lista), Paint()..color = Colors.white);
-  }
-  canvas.restore();
-}
-
-/// Celular: cabeçalho verde com as listas no pé
-class _Listas extends CustomPainter {
-  const _Listas();
-  @override
-  void paint(Canvas canvas, Size s) {
-    canvas.drawRect(Offset.zero & s, Paint()..color = _Verde.fachada);
-    _faixas(canvas, Rect.fromLTRB(0, s.height - 39, s.width, s.height), 13, 2);
-    canvas.drawRect(Rect.fromLTWH(0, s.height - 39, s.width, 2), Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(_Listas _) => false;
-}
-
 /// Computador: a frente da igreja
 class _Fachada extends CustomPainter {
   const _Fachada();
@@ -304,7 +271,7 @@ class _Fachada extends CustomPainter {
     final w = s.width, h = s.height;
     void caixa(double x, double y, double l, double a, Color c) =>
         canvas.drawRect(Rect.fromLTWH(x, y, l, a), Paint()..color = c);
-    caixa(0, 0, w, h, _Verde.escuro);
+    caixa(0, 0, w, h, Verde.escuro);
     if (h < 420) return;
     // u: tamanho do desenho; cabe na largura e sobra lugar para o nome em cima
     final u = (w / 640).clamp(0.0, (h - 190) / 400), chao = h - 56 * u, x0 = (w - 560 * u) / 2;
@@ -319,8 +286,8 @@ class _Fachada extends CustomPainter {
       caixa(x(v + 28), y(130), 2 * u, 74 * u, const Color(0xFFF4F6F2));
     }
     // pórtico verde com as listas brancas
-    _faixas(canvas, Rect.fromLTRB(x(190), y(274), x(540), chao), 34 * u, 2.5 * u);
-    caixa(x(190), y(340), 350 * u, 66 * u, _Verde.fachada);
+    faixasVerdes(canvas, Rect.fromLTRB(x(190), y(274), x(540), chao), 34 * u, 2.5 * u);
+    caixa(x(190), y(340), 350 * u, 66 * u, Verde.fachada);
     caixa(x(190), y(274), 350 * u, 2.5 * u, Colors.white);
     final letreiro = TextPainter(
       text: TextSpan(
@@ -339,7 +306,7 @@ class _Fachada extends CustomPainter {
       caixa(x(v), y(140), 2 * u, 140 * u, const Color(0xFFB9C4BB));
     }
     // gramado e calçada
-    caixa(0, chao, w, h - chao, _Verde.maisEscuro);
+    caixa(0, chao, w, h - chao, Verde.maisEscuro);
     canvas.drawPath(
         Path()..addPolygon([Offset(x(286), chao), Offset(x(444), chao), Offset(x(480), h), Offset(x(250), h)], true),
         Paint()..color = const Color(0xFFD5DAD3));
