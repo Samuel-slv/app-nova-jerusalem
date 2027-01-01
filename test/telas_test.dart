@@ -45,6 +45,8 @@ void main() {
     const livres = {'Henry Maxwell Wright', 'Frida Vingren', 'Gunnar Vingren', 'João Gomes da Rocha', 'Kalley', 'Justus Henry Nelson'};
     for (final x in h) {
       expect(x.titulo, isNotEmpty);
+      expect(temasDaHarpa, contains(x.tema), reason: '${x.numero}');
+      expect(x.link, 'https://www.harpacrista.org/hino/${x.numero}');
       if (x.estrofes.isNotEmpty) expect(livres, contains(x.autor), reason: '${x.numero}');
     }
     expect(h.where((x) => x.estrofes.isNotEmpty).length, 69);
