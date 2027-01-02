@@ -50,7 +50,7 @@ void main() {
       if (x.estrofes.isNotEmpty) expect(livres, contains(x.autor), reason: '${x.numero}');
     }
     expect(h.where((x) => x.estrofes.isNotEmpty).length, 69);
-    expect(h.first.link, 'https://www.cifraclub.com.br/?q=Chuvas+de+Gra%C3%A7a+1+Harpa+Crist%C3%A3');
+    expect(h.first.link, 'https://www.letras.mus.br/?q=Chuvas+de+Gra%C3%A7a+1+Harpa+Crist%C3%A3');
   });
 
   test('rede social: aceita @usuario ou link da própria rede e recusa o resto', () {

@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../theme.dart';
 import '../widgets/comum.dart';
 
-/// Um hino. [estrofes] vazio = a letra não está liberada para publicar: a página leva ao Cifra Club.
+/// Um hino. [estrofes] vazio = a letra não está liberada para publicar: a página leva ao Letras.
 class Hino {
   final int numero;
   final String titulo;
@@ -23,11 +23,11 @@ class Hino {
     List<String>.from(j['l'] as List? ?? const []),
   );
 
-  /// Busca do Cifra Club com o nome e o número: lá cada hino aparece como "Chuvas de Graça - 1".
+  /// Busca do Letras com o nome e o número: lá cada hino aparece como "Chuvas de Graça - 1".
   /// (O endereço direto usa o nome e não segue um padrão para todos os hinos.)
-  String get link => Uri.https('www.cifraclub.com.br', '/', {'q': '$titulo $numero Harpa Cristã'}).toString();
+  String get link => Uri.https('www.letras.mus.br', '/', {'q': '$titulo $numero Harpa Cristã'}).toString();
 
-  /// Reserva, se o Cifra Club não achar o hino.
+  /// Reserva, se o Letras não achar o hino.
   String get linkBusca =>
       Uri.https('www.google.com', '/search', {'q': 'Harpa Cristã $numero "$titulo" letra'}).toString();
 }
@@ -336,14 +336,14 @@ class _HinoScreenState extends State<_HinoScreen> {
                 ),
             if (h.estrofes.isEmpty) ...[
               const Text(
-                'A letra deste hino pode ter direitos autorais. Por isso ela ainda não está aqui, mas você pode procurar no Cifra Club: toque no botão e escolha o hino na lista.',
+                'A letra deste hino pode ter direitos autorais. Por isso ela ainda não está aqui, mas você pode procurar no Letras: toque no botão e escolha o hino na lista.',
                 style: TextStyle(fontSize: 16, height: 1.5),
               ),
               const SizedBox(height: 18),
               FilledButton.icon(
                 onPressed: () => abrirLink(context, h.link),
                 icon: const Icon(Icons.open_in_new, size: 18),
-                label: const Text('Ver no Cifra Club'),
+                label: const Text('Ver no Letras'),
               ),
               const SizedBox(height: 4),
               TextButton(
