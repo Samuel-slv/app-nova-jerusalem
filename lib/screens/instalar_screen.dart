@@ -6,7 +6,7 @@ import '../services/pwa.dart';
 import '../theme.dart';
 import '../widgets/comum.dart';
 
-/// Ensina a colocar o site na tela do celular e avisa que ainda não há aplicativo nas lojas.
+/// Ensina a colocar o site na tela do celular, tablet ou computador e avisa que ainda não há aplicativo nas lojas.
 class InstalarScreen extends StatefulWidget {
   const InstalarScreen({super.key});
   @override
@@ -25,6 +25,12 @@ class _InstalarScreenState extends State<InstalarScreen> {
     'Toque no menu ⋮ (três pontinhos, no canto de cima).',
     'Toque em "Instalar app" ou "Adicionar à tela inicial".',
     'Confirme.',
+  ];
+
+  static const _computador = [
+    'Abra o site no Chrome ou no Edge.',
+    'Clique no ícone de instalar, no fim da barra de endereço. Se não aparecer, abra o menu dos três pontinhos.',
+    'Clique em "Instalar".',
   ];
 
   Future<void> _instalar() async {
@@ -66,10 +72,11 @@ class _InstalarScreenState extends State<InstalarScreen> {
   @override
   Widget build(BuildContext context) {
     final info = kIsWeb ? pwaInfo() : null;
-    final iphone = _passos('No iPhone', Icons.phone_iphone, _iphone);
-    final android = _passos('No Android', Icons.phone_android, _android);
+    final iphone = _passos('No iPhone ou iPad', Icons.phone_iphone, _iphone);
+    final android = _passos('No celular ou tablet Android', Icons.phone_android, _android);
+    final computador = _passos('No computador', Icons.computer, _computador);
     return Scaffold(
-      appBar: AppBar(title: const Text('Colocar na tela do celular')),
+      appBar: AppBar(title: const Text('Instalar o site na tela')),
       body: Centralizado(
         max: 560,
         child: ListView(padding: const EdgeInsets.all(20), children: [
@@ -86,7 +93,7 @@ class _InstalarScreenState extends State<InstalarScreen> {
               Expanded(
                 child: Text(
                     'Ainda não temos aplicativo na App Store nem na Play Store. '
-                    'Mas você pode colocar o site na tela do celular: o ícone fica junto dos outros aplicativos.',
+                    'Mas você pode colocar o site na tela do celular, do tablet ou do computador: o ícone fica junto dos outros aplicativos.',
                     style: TextStyle(fontSize: 16, height: 1.4)),
               ),
             ]),
@@ -108,6 +115,7 @@ class _InstalarScreenState extends State<InstalarScreen> {
             ),
           // primeiro o aparelho de quem está vendo; no outro, a pessoa pode ensinar alguém
           if (info?.android ?? false) ...[android, iphone] else ...[iphone, android],
+          computador,
           OutlinedButton.icon(
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: Uri.base.origin));

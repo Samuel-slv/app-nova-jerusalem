@@ -69,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _Item('Aniversários', Icons.cake_outlined, () => _abrir(const AniversariantesScreen())),
       _Item('Localização', Icons.place_outlined, () => _abrir(const LocalizacaoScreen())),
       _Item('Redes Sociais', Icons.camera_alt_outlined, () => _abrir(const RedesScreen())),
-      _Item('Instalar no celular', Icons.install_mobile, _instalar),
+      _Item('Instalar na tela', Icons.install_mobile, _instalar),
     ];
 
     return Scaffold(
@@ -109,7 +109,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.only(bottom: 18),
                       child: EventosDestaque(
                         escuro: true,
-                        compacto: true,
                         onVerTodos: () => _abrir(const EventosScreen()),
                       ),
                     ),
@@ -135,7 +134,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Celular ou tablet, no navegador e ainda sem o site instalado (no computador não aparece)
   bool get _podeInstalar {
     final info = kIsWeb ? pwaInfo() : null;
-    return info != null && info.movel && !info.instalado;
+    return info != null && !info.instalado;
   }
 
   Widget _faixaInstalar() => Material(
@@ -148,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const Icon(Icons.install_mobile, color: Colors.black, size: 22),
               const SizedBox(width: 10),
               const Expanded(
-                child: Text('Colocar na tela do celular',
+                child: Text('Instalar o site na tela',
                     style: TextStyle(color: Colors.black, fontSize: 15, fontWeight: FontWeight.w700)),
               ),
               IconButton(

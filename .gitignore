@@ -11,3 +11,4 @@ build/
 *.keystore
 *.jks
 local.properties
+pubspec.lock
