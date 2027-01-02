@@ -14,6 +14,7 @@ import 'aniversariantes_screen.dart';
 import 'biblia_screen.dart';
 import 'fotos_screen.dart';
 import 'harpa_screen.dart';
+import 'instalar_screen.dart';
 import 'localizacao_screen.dart';
 import 'horarios_screen.dart';
 import 'eventos_screen.dart';
@@ -46,65 +47,9 @@ class _HomeScreenState extends State<HomeScreen> {
     _abrir(Auth.isAdmin.value ? const AdminScreen() : const LoginScreen());
   }
 
-  // ------------------------------------------------------------------ instalar (PWA)
   Future<void> _instalar() async {
-    final info = pwaInfo();
-    if (info == null) return;
-    if (info.podePrompt) {
-      final r = await pwaInstalar();
-      if (!mounted) return;
-      if (r == 'accepted') {
-        mostrarMsg(context, 'Pronto! O ícone da Nova Jerusalém foi adicionado.');
-        setState(() {});
-        return;
-      }
-      if (r == 'dismissed') return;
-    }
-    if (!mounted) return;
-    final String titulo;
-    final List<String> passos;
-    if (info.ios) {
-      titulo = 'Instalar site no iPhone / iPad';
-      passos = info.safari
-          ? [
-              'Toque no botão Compartilhar (o quadrado com a seta para cima), na barra do Safari.',
-              'Role as opções e toque em "Adicionar à Tela de Início".',
-              'Toque em "Adicionar". O ícone da Nova Jerusalém aparece na tela inicial.',
-            ]
-          : [
-              'Abra este endereço no Safari (no iPhone, a instalação só funciona pelo Safari).',
-              'Toque em Compartilhar e depois em "Adicionar à Tela de Início".',
-            ];
-    } else {
-      titulo = 'Instalar site no Android';
-      passos = [
-        'No Chrome, toque no menu ⋮ (três pontinhos, no canto de cima).',
-        'Toque em "Instalar app" ou "Adicionar à tela inicial".',
-        'Confirme. O ícone da Nova Jerusalém aparece na tela inicial e abre o site direto.',
-      ];
-    }
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(titulo),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (var i = 0; i < passos.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                CircleAvatar(
-                  radius: 12,
-                  backgroundColor: Cores.principal,
-                  child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontSize: 12)),
-                ),
-                const SizedBox(width: 10),
-                Expanded(child: Text(passos[i])),
-              ]),
-            ),
-        ]),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendi'))],
-      ),
-    );
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const InstalarScreen()));
+    if (mounted) setState(() {}); // se instalou, a faixa some
   }
 
   @override
@@ -124,8 +69,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _Item('Aniversários', Icons.cake_outlined, () => _abrir(const AniversariantesScreen())),
       _Item('Localização', Icons.place_outlined, () => _abrir(const LocalizacaoScreen())),
       _Item('Redes Sociais', Icons.camera_alt_outlined, () => _abrir(const RedesScreen())),
-      if (_podeInstalar)
-        _Item('Instalar site', Icons.install_mobile, _instalar),
+      _Item('Instalar no celular', Icons.install_mobile, _instalar),
     ];
 
     return Scaffold(
@@ -204,7 +148,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const Icon(Icons.install_mobile, color: Colors.black, size: 22),
               const SizedBox(width: 10),
               const Expanded(
-                child: Text('Instalar site',
+                child: Text('Colocar na tela do celular',
                     style: TextStyle(color: Colors.black, fontSize: 15, fontWeight: FontWeight.w700)),
               ),
               IconButton(
