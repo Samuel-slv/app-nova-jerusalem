@@ -283,9 +283,25 @@ class EquipeAdmin extends StatefulWidget {
 }
 
 class _EquipeAdminState extends State<EquipeAdmin> {
-  late Future<List<Map<String, dynamic>>> _futuro = Db.equipe();
+  late Future<List<Map<String, dynamic>>> _futuro = _buscar();
+  bool _souLider = false;
+  bool _temLider = false; // o banco já tem o nível Líder (arquivo 008)?
 
-  void _recarregar() => setState(() => _futuro = Db.equipe());
+  Future<List<Map<String, dynamic>>> _buscar() async {
+    final l = await Db.equipe();
+    _temLider = l.any((p) => p.containsKey('lider'));
+    _souLider = l.any((p) => _souEu(p) && p['lider'] == true);
+    // as contas do dono do site (principal que entra com e-mail) não aparecem
+    return [for (final p in l) if (p['principal'] != true || p['usuario'] != null) p];
+  }
+
+  void _recarregar() => setState(() => _futuro = _buscar());
+
+  bool _souEu(Map<String, dynamic> p) =>
+      '${p['usuario'] ?? p['email']}'.toLowerCase() == (Auth.nomeAtual ?? '').toLowerCase();
+
+  Future<void> _instalar008() =>
+      mostrarInstalacao(context, '008_nivel_lider.sql', 'Pronto! Nível Líder instalado.');
 
   /// [p] null = administrador novo; senão, senha nova para esta pessoa
   Future<void> _formulario([Map<String, dynamic>? p]) async {
@@ -444,7 +460,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
         tirar
             ? 'Tirar o nível principal de $nome? A pessoa continua como administrador comum.'
             : 'Dar a $nome o nível principal? A pessoa vai poder mexer em tudo, ver os pedidos de oração, adicionar, trocar a senha e excluir os outros '
-                'administradores. Ela não pode excluir você.',
+                'administradores comuns. Ela não pode excluir você.',
         sim: tirar ? 'Tirar' : 'Dar nível principal')) {
       return;
     }
@@ -456,11 +472,69 @@ class _EquipeAdminState extends State<EquipeAdmin> {
     }
   }
 
-  /// Ações de cada pessoa. No dono, nenhuma; em outro principal, só o dono mexe.
+  Future<void> _renomear(Map<String, dynamic> p) async {
+    if (!_temLider) return _instalar008();
+    final campo = TextEditingController(text: (p['nome'] ?? p['usuario'] ?? '') as String);
+    final nome = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Renomear'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          TextField(
+            controller: campo,
+            autofocus: true,
+            maxLength: 60,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Nome', border: OutlineInputBorder()),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
+          if (p['usuario'] != null) Text('Para entrar no painel, o usuário continua: ${p['usuario']}'),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, campo.text), child: const Text('Salvar')),
+        ],
+      ),
+    );
+    if (nome == null) return;
+    try {
+      await Db.renomearAdministrador((p['usuario'] ?? p['email']) as String, nome, widget.minhaSenha);
+      _recarregar();
+    } catch (e) {
+      await _falha(e);
+    }
+  }
+
+  Future<void> _lider(Map<String, dynamic> p) async {
+    if (!_temLider) return _instalar008();
+    final tirar = p['lider'] == true;
+    final nome = p['nome'] ?? p['usuario'];
+    if (!await confirmar(
+        context,
+        tirar
+            ? 'Tirar o nível Líder de $nome? A pessoa vira administrador comum: confira as Permissões dela depois.'
+            : 'Dar a $nome o nível Líder? A pessoa vai poder mexer em tudo, ver os pedidos de oração, criar e excluir '
+                'administradores e dar ou tirar o nível principal. Ela não pode mexer na sua conta.',
+        sim: tirar ? 'Tirar' : 'Dar nível Líder')) {
+      return;
+    }
+    try {
+      await Db.mudarLider(p['usuario'] as String, !tirar, widget.minhaSenha);
+      _recarregar();
+    } catch (e) {
+      await _falha(e);
+    }
+  }
+
+  /// Ações de cada pessoa (o banco confere de novo). Na própria conta, só Renomear; em um principal, só o
+  /// dono e o líder mexem; em um líder, só o dono.
   Widget? _acoes(Map<String, dynamic> p) {
     final usuario = p['usuario'];
     final principal = p['principal'] == true;
-    if (principal && (usuario == null || !Auth.ehDono)) return null;
+    final lider = p['lider'] == true;
+    final eu = _souEu(p);
+    if (!eu && principal && !Auth.ehDono && (lider || !_souLider)) return null;
+    final mudaNivel = usuario != null && (principal || p['trocar_senha'] != true);
     Widget botao(IconData icone, String texto, VoidCallback onTap, [Color cor = Cores.principal]) => TextButton.icon(
           style: TextButton.styleFrom(
             foregroundColor: cor,
@@ -475,14 +549,19 @@ class _EquipeAdminState extends State<EquipeAdmin> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
       child: Wrap(children: [
+        botao(Icons.edit_outlined, 'Renomear', () => _renomear(p)),
         if (!principal) botao(Icons.checklist, 'Permissões', () => _mudarAbas(p)),
-        if (usuario != null) botao(Icons.key, 'Trocar senha', () => _formulario(p)),
-        botao(desligado ? Icons.power : Icons.power_settings_new, desligado ? 'Religar' : 'Desligar',
-            () => _desligar(p), desligado ? const Color(0xFF15803D) : const Color(0xFF8A5A00)),
-        if (usuario != null && Auth.ehDono && (principal || p['trocar_senha'] != true))
+        if (!eu && usuario != null) botao(Icons.key, 'Trocar senha', () => _formulario(p)),
+        if (!eu)
+          botao(desligado ? Icons.power : Icons.power_settings_new, desligado ? 'Religar' : 'Desligar',
+              () => _desligar(p), desligado ? const Color(0xFF15803D) : const Color(0xFF8A5A00)),
+        if (mudaNivel && Auth.ehDono)
+          botao(lider ? Icons.workspace_premium : Icons.workspace_premium_outlined,
+              lider ? 'Tirar nível Líder' : 'Dar nível Líder', () => _lider(p), const Color(0xFF8A6A00)),
+        if (!eu && mudaNivel && !lider && (Auth.ehDono || _souLider))
           botao(principal ? Icons.star : Icons.star_border, principal ? 'Tirar nível principal' : 'Dar nível principal',
               () => _nivel(p), const Color(0xFF8A6A00)),
-        botao(Icons.delete_outline, 'Excluir', () => _remover(p), const Color(0xFFC62828)),
+        if (!eu) botao(Icons.delete_outline, 'Excluir', () => _remover(p), const Color(0xFFC62828)),
       ]),
     );
   }
@@ -492,6 +571,7 @@ class _EquipeAdminState extends State<EquipeAdmin> {
       final fim = _fimDesligado(p);
       return fim == null ? 'Desligado até você religar' : 'Desligado até ${DateFormat("dd/MM/y 'às' HH:mm").format(fim)}';
     }
+    if (p['lider'] == true && p['trocar_senha'] != true) return 'Líder';
     if (p['principal'] == true && p['trocar_senha'] != true) return 'Administrador principal';
     if (p['ativado'] != true) return 'Convite antigo, sem acesso';
     if (p['trocar_senha'] != true) return 'Acesso ativo';
@@ -522,10 +602,16 @@ class _EquipeAdminState extends State<EquipeAdmin> {
                   padding: EdgeInsets.all(16),
                   child: Text(
                     'Cada pessoa só vê as abas marcadas em Permissões. Os pedidos de oração são privados: marque só quem '
-                    'o pastor autorizar.\nAlguém esqueceu a senha? Toque em Trocar senha.',
+                    'o pastor autorizar.\nAlguém esqueceu a senha? Toque em Trocar senha.\n'
+                    'As contas do dono do site não aparecem nesta lista.',
                     style: TextStyle(color: Colors.black54),
                   ),
                 ),
+                if (snap.data!.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('Nenhum administrador ainda. Toque em Novo administrador.', textAlign: TextAlign.center),
+                  ),
                 for (final p in snap.data!)
                   Card(
                     margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -542,10 +628,12 @@ class _EquipeAdminState extends State<EquipeAdmin> {
                           child: Icon(
                               _desligado(p)
                                   ? Icons.power_settings_new
-                                  : (p['principal'] == true ? Icons.star : Icons.person),
+                                  : p['lider'] == true
+                                      ? Icons.workspace_premium
+                                      : (p['principal'] == true ? Icons.star : Icons.person),
                               color: Colors.white),
                         ),
-                        title: Text((p['nome'] ?? p['usuario'] ?? p['email']) as String),
+                        title: Text('${p['nome'] ?? p['usuario'] ?? p['email']}${_souEu(p) ? ' (você)' : ''}'),
                         subtitle: Text('${p['usuario'] ?? p['email']}\n${_status(p)}${_resumoAbas(p)}'),
                         isThreeLine: true,
                       ),

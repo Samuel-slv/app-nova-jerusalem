@@ -236,6 +236,17 @@ class Db {
         params: {'p_usuario': usuario, 'p_principal': principal, 'p_minha_senha': minhaSenha});
   }
 
+  /// Muda o nome mostrado na lista (o usuário de entrar continua o mesmo)
+  static Future<void> renomearAdministrador(String login, String nome, String minhaSenha) async {
+    await c.rpc('renomear_administrador',
+        params: {'p_login': login, 'p_nome': nome, 'p_minha_senha': minhaSenha});
+  }
+
+  /// Dá ou tira o nível Líder (só o dono)
+  static Future<void> mudarLider(String usuario, bool lider, String minhaSenha) async {
+    await c.rpc('mudar_lider', params: {'p_usuario': usuario, 'p_lider': lider, 'p_minha_senha': minhaSenha});
+  }
+
   /// Desliga por [dias] (null = até religar; 0 = religa agora), sem excluir.
   static Future<void> desligarAdministrador(String login, int? dias, String minhaSenha) async {
     await c.rpc('desligar_administrador',

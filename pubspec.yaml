@@ -31,6 +31,7 @@ flutter:
     - supabase/migracoes/005_login_por_usuario.sql
     - supabase/migracoes/006_varios_pix.sql
     - supabase/migracoes/007_fotos_aniversariantes.sql
+    - supabase/migracoes/008_nivel_lider.sql
 
 # Gera os ícones do site instalável (PWA) a partir de assets/icone.png
 flutter_launcher_icons:

@@ -12,3 +12,4 @@ Quando o app ganhar uma funcionalidade nova que mude o banco:
 |---|---|---|
 | 002_remove_exemplos.sql | 15/12/2026 | Remove os horários e ministérios de exemplo (só se continuarem iguais aos exemplos) |
 | 005_login_por_usuario.sql | 01/01/2027 | Login por nome de usuário com senha inicial. Já incluído no banco.sql |
+| 008_nivel_lider.sql | 01/01/2027 | Nível Líder, renomear administrador e contas do dono fora da lista. Rodar depois do 005 |
